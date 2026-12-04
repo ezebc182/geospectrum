@@ -243,6 +243,13 @@
     "resetView": "Reset view",
     "unknownLocation": "unknown location",
     "panel": {
+      "analyzeTitle": "Analyze the signal",
+      "analyzeHint": "Nearest live stations, from 1 h before to 15 min after the quake.",
+      "analyzeLoading": "Finding nearby stations…",
+      "noLiveNearby": "No stations are streaming near this quake.",
+      "distanceKm": "{km} km",
+      "viewOnGlobe": "View on globe",
+      "andOthers": "This alert groups {count, plural, one {# more quake} other {# more quakes}}; showing the largest.",
       "unknownLocation": "Unknown location",
       "depth": "Depth",
       "coordinates": "Coordinates",
@@ -663,6 +670,7 @@
     }
   },
   "notifications": {
+    "analyze": "Analyze →",
     "bellAria": "Unread alerts: {count}",
     "activeAlerts": "Active alerts",
     "types": {
