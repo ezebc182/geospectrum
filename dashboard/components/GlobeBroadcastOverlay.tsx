@@ -39,6 +39,7 @@ import { LiveIndicator } from '@/components/LiveIndicator';
 import { LiveSpectrogramCanvas } from '@/components/LiveSpectrogramCanvas';
 import { useLiveEvents } from '@/hooks/use-live-events';
 import { SpectronetWall } from '@/components/SpectronetWall';
+import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
 import { getMagnitudeSeverity, formatMagnitude, formatDepth } from '@/lib/utils';
 import { listWalls } from '@/lib/walls';
@@ -329,6 +330,8 @@ export function GlobeBroadcastOverlay({
   );
 
   const [billboard, setBillboard] = useState(false);
+  // Tocar un evento del feed abre la hoja "Analizar" (estaciones cercanas).
+  const [analysisEvent, setAnalysisEvent] = useState<SeismicEvent | null>(null);
 
   // Canales del muro activo, para pedirles las métricas en un solo batch.
   const wallChannels = useMemo(
@@ -822,14 +825,18 @@ export function GlobeBroadcastOverlay({
                 >
                   M{formatMagnitude(evento.mag)}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-foreground">
+                <button
+                  type="button"
+                  onClick={() => setAnalysisEvent(evento)}
+                  className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="block truncate text-sm text-foreground">
                     {evento.lugar ?? `${evento.lat.toFixed(2)}, ${evento.lon.toFixed(2)}`}
-                  </p>
-                  <p className="font-data text-[11px] text-muted-foreground">
+                  </span>
+                  <span className="block font-data text-[11px] text-muted-foreground">
                     {formatUtcClock(evento.hora_utc)} · {formatDepth(evento.prof_km)}
-                  </p>
-                </div>
+                  </span>
+                </button>
                 {isFreshEvent(evento, now, FRESH_MINUTES) && (
                   <span
                     className="mt-1.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-severity-critical"
@@ -1164,6 +1171,12 @@ export function GlobeBroadcastOverlay({
           </div>
         </div>
       )}
+
+      <GlobeEventPanel
+        evento={analysisEvent}
+        showGlobeLink={false}
+        onClose={() => setAnalysisEvent(null)}
+      />
     </div>
   );
 

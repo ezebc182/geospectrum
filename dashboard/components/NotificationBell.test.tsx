@@ -22,6 +22,7 @@ import { NotificationBell } from './NotificationBell';
 
 vi.mock('@/lib/api', () => ({
   reportFetcher: vi.fn(),
+  seismicAPI: { getLiveChannels: vi.fn().mockResolvedValue([{ city_id: 'lima', channel: 'II.NNA.00.BHZ' }]) },
 }));
 
 const SWARM = {
@@ -132,5 +133,33 @@ describe('NotificationBell — leídas', () => {
     // La leída no desaparece: el backend la sigue reportando activa.
     const row = (await screen.findByText(SWARM.descripcion)).closest('[data-read]');
     expect(row).not.toBeNull();
+  });
+
+  // Tocar la alerta abre el análisis del sismo de MAYOR magnitud que agrupa.
+  it('tocar una alerta abre la hoja de análisis con la estación más cercana', async () => {
+    const evento = (id: string, mag: number) => ({
+      id, mag, hora_utc: '2026-12-01T12:00:00Z', lat: -12, lon: -77, prof_km: 30,
+      fuentes: ['USGS'], mag_tipo: 'mw', lugar: `Sismo ${id}`, sentido: false, revisado: true,
+    });
+    vi.mocked(reportFetcher).mockResolvedValue({
+      alertas: [SWARM],
+      eventos: [evento('emsc_a', 4), evento('emsc_b', 5.5)],
+    } as never);
+    renderBell();
+    fireEvent.keyDown(await screen.findByLabelText('Alertas sin leer: 1'), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('button', { name: /3 eventos M>=3/ }));
+
+    expect(await screen.findByText('Sismo emsc_b')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /NNA/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ver en el globo' }).getAttribute('href')).toBe('/globe?event=emsc_b');
+    expect(loadReadFingerprints().size).toBe(1);
+  });
+
+  it('una alerta cuyos sismos no vienen en el reporte no se puede abrir', async () => {
+    arrange([FELT]);
+    renderBell();
+    fireEvent.keyDown(await screen.findByLabelText('Alertas sin leer: 1'), { key: 'Enter' });
+    const row = await screen.findByRole('button', { name: /Evento sentido cerca de Lima/ });
+    expect((row as HTMLButtonElement).disabled).toBe(true);
   });
 });

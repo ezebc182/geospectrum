@@ -11,8 +11,10 @@ import {
   saveReadFingerprints,
 } from '@/lib/alert-read-state';
 import { reportFetcher } from '@/lib/api';
+import { pickAlertEvent } from '@/lib/event-analysis';
+import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { getAlertIcon, getAlertSeverity, cn } from '@/lib/utils';
-import type { Alert, AlertType } from '@/lib/types';
+import type { Alert, AlertType, SeismicEvent } from '@/lib/types';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,11 +99,18 @@ export function NotificationBell() {
       return next;
     });
   };
+  // Tocar una alerta abre la hoja de análisis de su sismo. El menú se cierra
+  // antes: un Dialog abierto dentro de un DropdownMenu pelea por el foco.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [analysis, setAnalysis] = useState<{ event: SeismicEvent; others: number } | null>(null);
+  const eventos = data?.eventos ?? [];
+
   const alertasFiltradas =
     activeTypes.size === 0 ? alertas : alertas.filter((a) => activeTypes.has(a.tipo));
 
   return (
-    <DropdownMenu>
+    <>
+    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <DropdownMenuTrigger
         // Ancla del tour de onboarding (Decision 7 de email-invitations).
         data-tour-id="alerts-bell"
@@ -126,7 +135,8 @@ export function NotificationBell() {
         collisionPadding={12}
         // El z-[1100] que antes vivía acá como parche puntual hoy es el
         // default de DropdownMenuContent (fix sistémico vs mapa Leaflet).
-        className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[22rem] overflow-y-auto"
+        // En un teléfono de 360 px los 22rem fijos desbordaban el viewport.
+        className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto"
       >
         <DropdownMenuLabel className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
           <span>{t('activeAlerts')}</span>
@@ -196,12 +206,27 @@ export function NotificationBell() {
                 alerta={alerta}
                 read={isRead(alerta)}
                 onMarkRead={() => markRead(alerta)}
+                onOpen={(() => {
+                  const picked = pickAlertEvent(alerta, eventos);
+                  if (!picked) return undefined;
+                  return () => {
+                    markRead(alerta);
+                    setMenuOpen(false);
+                    setAnalysis(picked);
+                  };
+                })()}
               />
             ))}
           </div>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    <GlobeEventPanel
+      evento={analysis?.event ?? null}
+      othersCount={analysis?.others ?? 0}
+      onClose={() => setAnalysis(null)}
+    />
+    </>
   );
 }
 
@@ -228,10 +253,13 @@ function AlertRow({
   alerta,
   read,
   onMarkRead,
+  onOpen,
 }: {
   alerta: Alert;
   read: boolean;
   onMarkRead: () => void;
+  /** Ausente si el reporte no trae ninguno de los sismos de la alerta. */
+  onOpen?: () => void;
 }) {
   const t = useTranslations('notifications');
   const severity = getAlertSeverity(alerta.tipo);
@@ -245,27 +273,35 @@ function AlertRow({
     >
       <div className="flex items-start gap-2">
         <div className="mt-0.5">{getAlertIconComponent(alerta.tipo)}</div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+        {/* Toda la fila es el objetivo táctil: abre el análisis del sismo.
+            Spans y no <p>/<div>: un <button> solo admite contenido en línea. */}
+        <button
+          type="button"
+          onClick={onOpen}
+          disabled={!onOpen}
+          className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:cursor-pointer"
+        >
+          <span className="flex items-center gap-2">
             <span className="text-sm" aria-hidden>
               {getAlertIcon(alerta.tipo)}
             </span>
             <span className="text-xs font-medium uppercase tracking-wide">
               {t(`types.${alerta.tipo}`)}
             </span>
-          </div>
-          <p className="mt-1 text-sm font-medium">{alerta.descripcion}</p>
-          <p className="mt-1 font-data text-xs opacity-75">
+          </span>
+          <span className="mt-1 block text-sm font-medium">{alerta.descripcion}</span>
+          <span className="mt-1 block font-data text-xs opacity-75">
             {t('relatedEvents', { count: alerta.eventos_relacionados.length })}
-          </p>
-        </div>
+            {onOpen && <span className="ml-1 font-sans font-medium underline">{t('analyze')}</span>}
+          </span>
+        </button>
         {!read && (
           <button
             type="button"
             onClick={onMarkRead}
             aria-label={t('markRead')}
             title={t('markRead')}
-            className="mt-0.5 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="-m-1 flex h-9 w-9 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
