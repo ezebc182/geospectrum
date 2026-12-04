@@ -326,6 +326,17 @@ describe('GlobeBroadcastOverlay', () => {
     expect(aside?.className).toContain('overflow-y-auto');
     expect(aside?.className).not.toContain('overflow-hidden');
   });
+
+  // Segundo reporte del mismo bug: con scroll y todo, las tiras al final del
+  // stack seguían debajo del pliegue (macOS esconde la barra). Van primero.
+  it('los espectrogramas son el primer bloque del aside', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    getLiveChannelsMock.mockResolvedValue([{ city_id: 'tokyo', channel: 'JP.JYT..BHZ' }]);
+    const { container } = renderOverlay({ fullscreen: false, embeddedHeight: 720 });
+    await waitFor(() => expect(screen.getByTestId('spectro-strips')).toBeTruthy());
+    const aside = container.querySelector('aside');
+    expect(aside?.firstElementChild?.contains(screen.getByTestId('spectro-strips'))).toBe(true);
+  });
 });
 
 describe('cartelera (billboard)', () => {
@@ -507,6 +518,30 @@ describe('selector de muro', () => {
     const select = await screen.findByRole('combobox', { name: 'Muro' });
     fireEvent.change(select, { target: { value: 'w1' } });
     await waitFor(() => expect(localStorage.getItem('globe.broadcast.wall.v1')).toBe('w1'));
+  });
+
+  // Feedback beta: elegía su muro y las tiras del globo no cambiaban.
+  it('elegir un muro propio carga SUS estaciones en las tiras del globo', async () => {
+    // Etiqueta que ningún canal en vivo puede producir: el caché de SWR
+    // arrastra live-channels de otros tests, así que no se asume cuáles hay.
+    const wall = {
+      ...USER_WALL,
+      layout: {
+        ...USER_WALL.layout,
+        columns: [{ groups: [{ title: 'G', channels: [{ channel: 'XX.MIA..HHZ', label: 'Estación propia' }] }] }],
+      },
+    };
+    searchEventsMock.mockResolvedValue([]);
+    getLiveChannelsMock.mockResolvedValue([{ city_id: 'tokyo', channel: 'JP.JYT..BHZ' }]);
+    listWallsMock.mockResolvedValue([wall]);
+    renderOverlay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar paneles' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Muro' }), { target: { value: 'w1' } });
+    await waitFor(() =>
+      expect(within(screen.getByTestId('spectro-strips')).getByText('Estación propia')).toBeTruthy()
+    );
+    expect(screen.getByText('Las estaciones del panel salen del muro elegido.')).toBeTruthy();
+    window.history.replaceState(null, '', '/');
   });
 });
 
