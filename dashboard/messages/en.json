@@ -298,7 +298,9 @@
       },
       "wallSelector": {
         "label": "Wall",
-        "global": "Global"
+        "global": "Global",
+        "showFull": "Show full wall ({count})",
+        "fromWall": "Panel stations come from the selected wall."
       },
       "topRegions": "Most active regions (24 h)",
       "hourlyActivity": "Hourly activity (24 h)",

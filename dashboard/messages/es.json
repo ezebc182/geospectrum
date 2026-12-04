@@ -298,7 +298,9 @@
       },
       "wallSelector": {
         "label": "Muro",
-        "global": "Global"
+        "global": "Global",
+        "showFull": "Ver muro completo ({count})",
+        "fromWall": "Las estaciones del panel salen del muro elegido."
       },
       "topRegions": "Regiones más activas (24 h)",
       "hourlyActivity": "Actividad por hora (24 h)",
