@@ -545,6 +545,17 @@ describe('selector de muro', () => {
   });
 });
 
+describe('analizar desde el feed', () => {
+  it('tocar un evento del feed abre la hoja de análisis, sin link al globo', async () => {
+    searchEventsMock.mockResolvedValue([makeEvento({ id: 'ev-feed', lugar: 'Sismo del feed' })]);
+    renderOverlay();
+    const feed = await screen.findByTestId('broadcast-feed');
+    fireEvent.click(await within(feed).findByRole('button', { name: /Sismo del feed/ }));
+    expect(await screen.findByText('Analizar la señal')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Ver en el globo' })).toBeNull();
+  });
+});
+
 describe('foco de eventos', () => {
   afterEach(() => {
     window.localStorage.clear();

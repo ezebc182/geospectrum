@@ -13,9 +13,14 @@
 
 import { useMemo, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Check, Share2 } from 'lucide-react';
+import Link from 'next/link';
+import useSWR from 'swr';
+import { Activity, Check, ChevronRight, Globe2, Share2 } from 'lucide-react';
+import { seismicAPI } from '@/lib/api';
+import { nearestLiveStations } from '@/lib/event-analysis';
 
 import {
+  EVENT_PARAM,
   eventUrl,
   shareEvent,
   type ShareMessages,
@@ -65,6 +70,10 @@ interface GlobeEventPanelProps {
   /** Evento a mostrar. Con null el panel queda cerrado. */
   evento: SeismicEvent | null;
   onClose: () => void;
+  /** Fuera del globo, el link "Ver en el globo"; dentro sería un no-op. */
+  showGlobeLink?: boolean;
+  /** Eventos que la alerta agrupa además de éste (enjambres). */
+  othersCount?: number;
 }
 
 /** Fila etiqueta/valor del detalle. */
@@ -77,12 +86,22 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   );
 }
 
-export function GlobeEventPanel({ evento, onClose }: GlobeEventPanelProps) {
+export function GlobeEventPanel({ evento, onClose, showGlobeLink = true, othersCount = 0 }: GlobeEventPanelProps) {
   const t = useTranslations('globe.panel');
   const tShare = useTranslations('share');
   const tCommon = useTranslations('common');
   const format = useFormatter();
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
+  // Misma key que el overlay del globo: comparte caché y no duplica el fetch.
+  const { data: liveChannels, isLoading: liveLoading } = useSWR(
+    evento ? 'broadcast-live-channels' : null,
+    () => seismicAPI.getLiveChannels(),
+    { revalidateOnFocus: false },
+  );
+  const nearby = useMemo(
+    () => (evento && liveChannels ? nearestLiveStations(evento, liveChannels) : []),
+    [evento, liveChannels],
+  );
 
   // Mensajes del texto compartido, en el idioma activo (Decision 5: la lib es
   // pura y los recibe por parámetro). Los parametrizados delegan en ICU.
@@ -124,7 +143,10 @@ export function GlobeEventPanel({ evento, onClose }: GlobeEventPanelProps) {
 
   return (
     <Sheet open onOpenChange={handleOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md">
+      <SheetContent
+        side="bottom"
+        className="max-h-[90dvh] overflow-y-auto rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-lg"
+      >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-3">
             <Badge
@@ -138,9 +160,55 @@ export function GlobeEventPanel({ evento, onClose }: GlobeEventPanelProps) {
           <SheetDescription>
             {format.dateTime(new Date(evento.hora_utc), 'medium')} {tCommon('utcSuffix')}
           </SheetDescription>
+          {othersCount > 0 && (
+            <p className="text-xs text-muted-foreground">{t('andOthers', { count: othersCount })}</p>
+          )}
         </SheetHeader>
 
-        <dl className="px-4">
+        {/* Lo primero: la acción. Filas de 56 px, cómodas al dedo. */}
+        <section aria-labelledby="analyze-title" className="px-4">
+          <h3 id="analyze-title" className="flex items-center gap-2 text-sm font-semibold">
+            <Activity className="h-4 w-4" aria-hidden="true" />
+            {t('analyzeTitle')}
+          </h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t('analyzeHint')}</p>
+          {liveLoading ? (
+            <p className="py-3 text-sm text-muted-foreground">{t('analyzeLoading')}</p>
+          ) : nearby.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">{t('noLiveNearby')}</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {nearby.map((s) => (
+                <li key={s.channel}>
+                  <Link
+                    href={s.href}
+                    className="flex min-h-14 items-center gap-3 px-3 py-2 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{s.name}</span>
+                      <span className="block font-data text-xs text-muted-foreground">{s.station}</span>
+                    </span>
+                    <span className="font-data text-sm text-muted-foreground">
+                      {t('distanceKm', { km: s.distanceKm })}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {showGlobeLink && (
+            <Link
+              href={`/globe?${EVENT_PARAM}=${encodeURIComponent(evento.id)}`}
+              className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-3 text-sm transition-colors hover:bg-muted/60"
+            >
+              <Globe2 className="h-4 w-4" aria-hidden="true" />
+              {t('viewOnGlobe')}
+            </Link>
+          )}
+        </section>
+
+        <dl className="px-4 pt-2">
           <DetailRow label={t('depth')}>{formatDepth(evento.prof_km)}</DetailRow>
 
           <DetailRow label={t('coordinates')}>
