@@ -243,6 +243,13 @@
     "resetView": "Restablecer vista",
     "unknownLocation": "sin ubicación",
     "panel": {
+      "analyzeTitle": "Analizar la señal",
+      "analyzeHint": "Estaciones en vivo más cercanas, desde 1 h antes hasta 15 min después del sismo.",
+      "analyzeLoading": "Buscando estaciones cercanas…",
+      "noLiveNearby": "No hay estaciones transmitiendo cerca de este sismo.",
+      "distanceKm": "{km} km",
+      "viewOnGlobe": "Ver en el globo",
+      "andOthers": "La alerta agrupa {count, plural, one {# sismo más} other {# sismos más}}; se muestra el de mayor magnitud.",
       "unknownLocation": "Ubicación desconocida",
       "depth": "Profundidad",
       "coordinates": "Coordenadas",
@@ -663,6 +670,7 @@
     }
   },
   "notifications": {
+    "analyze": "Analizar →",
     "bellAria": "Alertas sin leer: {count}",
     "activeAlerts": "Alertas activas",
     "types": {
