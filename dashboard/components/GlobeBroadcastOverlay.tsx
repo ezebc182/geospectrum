@@ -289,7 +289,20 @@ export function GlobeBroadcastOverlay({
     });
   };
 
+  // Muro propio elegido en el selector: las tiras del HUD salen de ESE muro
+  // (feedback beta: elegía su muro y el globo seguía mostrando otras estaciones).
+  const userWallChannels = useMemo(
+    () =>
+      wallId !== GLOBAL_WALL_ID && activeWall?.id === wallId
+        ? activeWall.layout.columns.flatMap((c) => c.groups.flatMap((g) => g.channels))
+        : null,
+    [wallId, activeWall]
+  );
+
   const spectros = useMemo(() => {
+    if (userWallChannels) {
+      return userWallChannels.slice(0, SPECTRO_STRIPS).map((c) => ({ channel: c.channel, name: c.label }));
+    }
     const all = liveChannels ?? [];
     const chosen =
       spectroSelection === null
@@ -302,7 +315,7 @@ export function GlobeBroadcastOverlay({
       channel: c.channel,
       name: CITY_NAME_BY_ID.get(c.city_id) ?? c.city_id,
     }));
-  }, [liveChannels, spectroSelection]);
+  }, [liveChannels, spectroSelection, userWallChannels]);
 
   // El muro no recorta: todas las estaciones que live-channels garantiza
   // transmitiendo, una tira por ciudad.
@@ -691,6 +704,39 @@ export function GlobeBroadcastOverlay({
           Una serie y un tono por gráfico; los valores van directos. */}
       {(panels.analytics || panels.spectrograms) && (
       <aside className="absolute top-14 bottom-9 left-0 z-10 w-72 space-y-3 overflow-y-auto p-3">
+        {/* Van PRIMERO (feedback beta 2026-09-07): al final del stack quedaban
+            debajo del pliegue en laptops y el scroll del aside no se ve en macOS. */}
+        {/* Espectrogramas en vivo (estilo RaspberryShake): tiras que avanzan
+            solas, de estaciones que live-channels garantiza transmitiendo. */}
+        {panels.spectrograms && spectros.length > 0 && (
+          <section className="rounded-lg border border-border bg-background/85 p-3 backdrop-blur">
+            <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {t('spectrograms')}
+            </h2>
+            <div data-testid="spectro-strips" className="space-y-1">
+              {spectros.map((s) => (
+                <LiveSpectrogramCanvas
+                  key={s.channel}
+                  channel={s.channel}
+                  label={s.name}
+                  width={SPECTRO_WIDTH}
+                  height={SPECTRO_HEIGHT}
+                  variant="strip"
+                />
+              ))}
+            </div>
+            {userWallChannels && userWallChannels.length > SPECTRO_STRIPS && (
+              <button
+                type="button"
+                onClick={() => setBillboard(true)}
+                className="mt-2 text-xs text-primary hover:underline"
+              >
+                {t('wallSelector.showFull', { count: userWallChannels.length })}
+              </button>
+            )}
+          </section>
+        )}
+
         {panels.analytics && (
         <section className="rounded-lg border border-border bg-background/85 p-3 backdrop-blur">
           <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -737,27 +783,6 @@ export function GlobeBroadcastOverlay({
         </section>
         )}
 
-        {/* Espectrogramas en vivo (estilo RaspberryShake): tiras que avanzan
-            solas, de estaciones que live-channels garantiza transmitiendo. */}
-        {panels.spectrograms && spectros.length > 0 && (
-          <section className="rounded-lg border border-border bg-background/85 p-3 backdrop-blur">
-            <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {t('spectrograms')}
-            </h2>
-            <div data-testid="spectro-strips" className="space-y-1">
-              {spectros.map((s) => (
-                <LiveSpectrogramCanvas
-                  key={s.channel}
-                  channel={s.channel}
-                  label={s.name}
-                  width={SPECTRO_WIDTH}
-                  height={SPECTRO_HEIGHT}
-                  variant="strip"
-                />
-              ))}
-            </div>
-          </section>
-        )}
       </aside>
       )}
 
@@ -973,7 +998,11 @@ export function GlobeBroadcastOverlay({
 
               {/* Estaciones del stack de espectrogramas: agregar/quitar de
                   entre las que están transmitiendo ahora. */}
-              {(liveChannels ?? []).length > 0 && (
+              {userWallChannels ? (
+                <p className="mt-2 border-t border-border px-2 pt-2 text-xs text-muted-foreground">
+                  {t('wallSelector.fromWall')}
+                </p>
+              ) : (liveChannels ?? []).length > 0 && (
                 <>
                   <div className="mt-2 mb-1 border-t border-border px-2 pt-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {t('spectrograms')}
