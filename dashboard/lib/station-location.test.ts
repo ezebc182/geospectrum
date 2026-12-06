@@ -47,3 +47,12 @@ describe('resolveStationLocation — orientación geográfica del detalle', () =
     expect(resolveStationLocation(undefined, 'CI.USC..BHZ')).toBeNull();
   });
 });
+
+describe('ciudades del mega wall fuera de seismic-cities', () => {
+  it('resuelve la ubicación igual', () => {
+    const catalog: CatalogStation[] = [
+      { channel: 'C1.MG01..BHZ', city_id: 'ushuaia', network: 'C1', station: 'MG01', is_live: false, is_primary: true },
+    ];
+    expect(resolveStationLocation(catalog, 'C1.MG01..BHZ')?.name).toBe('Ushuaia');
+  });
+});

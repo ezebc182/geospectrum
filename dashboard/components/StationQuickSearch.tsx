@@ -21,7 +21,7 @@ import { Radio, Search } from 'lucide-react';
 import useSWR from 'swr';
 
 import { seismicAPI } from '@/lib/api';
-import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
+import { getCatalogCity } from '@/lib/catalog-cities';
 import { filterCatalog, type CatalogStation } from '@/lib/station-search';
 import {
   DropdownMenu,
@@ -31,8 +31,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-const CITY_NAME_BY_ID = new Map(HIGH_RISK_SEISMIC_CITIES.map((c) => [c.id, c.name]));
-
 /** Tope de filas del menú: para más resultados está la búsqueda completa. */
 const MAX_RESULTS = 12;
 
@@ -41,7 +39,7 @@ function stationHref(channel: string): string {
 }
 
 function rowLabel(station: CatalogStation): string {
-  const city = CITY_NAME_BY_ID.get(station.city_id) ?? station.city_id;
+  const city = getCatalogCity(station.city_id)?.name ?? station.city_id;
   return station.station ? `${city} · ${station.station}` : city;
 }
 
