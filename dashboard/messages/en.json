@@ -1142,7 +1142,7 @@
   "stations": {
     "title": "Stations",
     "subtitle": "Search a station to see its helicorder and spectrogram",
-    "searchPlaceholder": "Network, station, channel or city (e.g. USC, tokyo)",
+    "searchPlaceholder": "City, country or code (e.g. Mendoza, Japan, USC)",
     "searchLabel": "Search stations",
     "clearSearch": "Clear search",
     "catalogHeading": "In the catalog",
@@ -1152,6 +1152,7 @@
     "live": "Recent data",
     "primary": "Primary",
     "noCatalogMatches": "No catalog station matches",
+    "nearbyHint": "No stations in {city}: these are the nearest",
     "noWorldMatches": "FDSN returned no stations for that code",
     "worldHint": "Global search matches the station CODE (USC, MAJO), not place names",
     "catalogError": "Could not load the station catalog",
@@ -1161,7 +1162,7 @@
     "quick": {
       "trigger": "Station",
       "triggerAria": "Search a station to navigate",
-      "placeholder": "City, network or code (e.g. tokyo, USC)",
+      "placeholder": "City, country or code (e.g. Mendoza, USC)",
       "inputAria": "Filter catalog stations",
       "noResults": "No matches in the catalog",
       "live": "Recent data",

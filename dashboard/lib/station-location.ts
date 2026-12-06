@@ -12,7 +12,7 @@
  * a cualquier lado.
  */
 
-import { getCityById } from './seismic-cities';
+import { getCatalogCity } from './catalog-cities';
 import type { CatalogStation } from './station-search';
 
 export interface StationLocation {
@@ -28,7 +28,7 @@ export function resolveStationLocation(
 ): StationLocation | null {
   const entry = catalog?.find((c) => c.channel === channel);
   if (!entry) return null;
-  const city = getCityById(entry.city_id);
+  const city = getCatalogCity(entry.city_id);
   if (!city) return null;
   return {
     name: city.name,
