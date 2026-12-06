@@ -1142,7 +1142,7 @@
   "stations": {
     "title": "Estaciones",
     "subtitle": "Buscá una estación para ver su helicorder y espectrograma",
-    "searchPlaceholder": "Red, estación, canal o ciudad (ej. USC, tokyo)",
+    "searchPlaceholder": "Ciudad, país o código (ej. Mendoza, Japón, USC)",
     "searchLabel": "Buscar estaciones",
     "clearSearch": "Limpiar búsqueda",
     "catalogHeading": "En el catálogo",
@@ -1152,6 +1152,7 @@
     "live": "Con datos recientes",
     "primary": "Principal",
     "noCatalogMatches": "Ninguna estación del catálogo coincide",
+    "nearbyHint": "No hay estaciones en {city}: estas son las más cercanas",
     "noWorldMatches": "FDSN no devolvió estaciones para ese código",
     "worldHint": "La búsqueda global es por CÓDIGO de estación (USC, MAJO), no por nombre de lugar",
     "catalogError": "No se pudo cargar el catálogo de estaciones",
@@ -1161,7 +1162,7 @@
     "quick": {
       "trigger": "Estación",
       "triggerAria": "Buscar estación para navegar",
-      "placeholder": "Ciudad, red o código (ej. tokyo, USC)",
+      "placeholder": "Ciudad, país o código (ej. Mendoza, USC)",
       "inputAria": "Filtrar estaciones del catálogo",
       "noResults": "Sin coincidencias en el catálogo",
       "live": "Con datos recientes",

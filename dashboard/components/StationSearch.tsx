@@ -23,10 +23,12 @@ import { Loader2, Radio, Search, X } from 'lucide-react';
 import {
   filterCatalog,
   groupByCity,
+  nearbyReferenceCity,
   shouldQueryFdsn,
   type CatalogStation,
   type FdsnStation,
 } from '@/lib/station-search';
+import { getCatalogCity } from '@/lib/catalog-cities';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -123,7 +125,14 @@ export function StationSearch() {
   }, [term]);
 
   const catalogMatches = useMemo(() => filterCatalog(catalog, term), [catalog, term]);
-  const cityGroups = useMemo(() => groupByCity(catalogMatches), [catalogMatches]);
+  const nearby = useMemo(() => nearbyReferenceCity(catalog, term), [catalog, term]);
+  const cityGroups = useMemo(() => {
+    const groups = groupByCity(catalogMatches);
+    if (!nearby) return groups;
+    // Por cercanía el orden útil es la distancia, que filterCatalog ya trae.
+    const order = catalogMatches.map((s) => s.city_id);
+    return groups.sort((a, b) => order.indexOf(a.cityId) - order.indexOf(b.cityId));
+  }, [catalogMatches, nearby]);
 
   // Las que ya están en el catálogo no se repiten abajo: el usuario vería el
   // mismo canal dos veces sin saber por qué.
@@ -187,6 +196,12 @@ export function StationSearch() {
           </div>
         )}
 
+        {nearby && catalogMatches.length > 0 && (
+          <p className="mb-3 text-sm text-muted-foreground" role="status">
+            {t('nearbyHint', { city: nearby.name })}
+          </p>
+        )}
+
         {!catalogLoading && !catalogError && catalogMatches.length === 0 && (
           <p className="text-sm text-muted-foreground">{t('noCatalogMatches')}</p>
         )}
@@ -195,7 +210,7 @@ export function StationSearch() {
           {cityGroups.map((group) => (
             <div key={group.cityId}>
               <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {group.cityId}
+                {getCatalogCity(group.cityId)?.name ?? group.cityId}
               </h3>
               <ul className="divide-y rounded-md border">
                 {group.stations.map((station) => (
