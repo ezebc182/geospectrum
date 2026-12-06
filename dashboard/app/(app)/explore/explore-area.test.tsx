@@ -73,6 +73,20 @@ afterEach(() => {
 });
 
 describe('Explorador y área activa', () => {
+  it('al entrar busca solo, ya recortado al área activa', async () => {
+    // Antes abría vacío ("0 resultados") hasta tocar Buscar, y esa primera
+    // búsqueda ignoraba el área: traía el mundo con "Chile" elegida.
+    searchMock.mockResolvedValue([]);
+    getActiveAreaMock.mockResolvedValue(AREA_CHILE);
+    renderExplore();
+
+    await waitFor(() =>
+      expect(searchMock).toHaveBeenCalledWith(
+        expect.objectContaining({ minLat: -35, maxLat: -30, minLon: -72, maxLon: -68 })
+      )
+    );
+  });
+
   it('al cambiar el área re-busca recortado al bbox del área nueva', async () => {
     searchMock.mockResolvedValue([]);
     getActiveAreaMock.mockResolvedValue(AREA_CHILE);
@@ -140,11 +154,8 @@ describe('carrera entre búsquedas', () => {
       .mockImplementationOnce(() => promesaA)
       .mockImplementationOnce(async () => [evento('nuevo')]);
     getActiveAreaMock.mockResolvedValue(AREA_CHILE);
+    // A = la búsqueda automática al entrar; B = la del cambio de área.
     renderExplore();
-
-    act(() => {
-      emitAreaChanged();
-    });
     await waitFor(() => expect(searchMock).toHaveBeenCalledTimes(1));
     act(() => {
       emitAreaChanged();

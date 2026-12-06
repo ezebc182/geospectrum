@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { FilterPanel, type SeismicFilters } from '@/components/FilterPanel';
 import { AdvancedSeismicMap } from '@/components/AdvancedSeismicMap';
 import { EventsTable } from '@/components/EventsTable';
+import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { seismicAPI } from '@/lib/api';
 import { getActiveArea } from '@/lib/areas';
 import { useAreaRefresh } from '@/lib/use-area-refresh';
@@ -52,9 +53,15 @@ export default function ExplorePage() {
   // salta al mapa y lo centra en ese evento (ver handleRowClick).
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
+  // Evento abierto en el panel de "Analizar evento" (el mismo de las
+  // notificaciones y el globo). Al cerrarlo queda el mapa centrado en él.
+  const [analysisEvent, setAnalysisEvent] = useState<SeismicEvent | null>(null);
+  const openAnalysis = (id: string) => setAnalysisEvent(eventos.find((e) => e.id === id) ?? null);
+
   const handleRowClick = (id: string) => {
     setSelectedEventId(id);
     setView('map');
+    openAnalysis(id);
   };
 
   // "Última búsqueda gana": la manual y la disparada por cambio de área
@@ -114,7 +121,7 @@ export default function ExplorePage() {
   // (is_default) limpia el recorte. Para áreas que cruzan el antimeridiano el
   // bbox dice -180..180: filtro más ancho de la cuenta — mostrar de más es el
   // error seguro, un min/max de longitud no puede representar ese corte.
-  useAreaRefresh(async () => {
+  const searchWithActiveArea = async () => {
     const active = await getActiveArea();
     const bbox = active && !active.is_default ? active.area.bbox : null;
     // `filters` sale de la clausura del render en que llegó el evento —
@@ -130,7 +137,13 @@ export default function ExplorePage() {
     };
     setFilters(next);
     await runSearch(next);
-  });
+  };
+  useAreaRefresh(searchWithActiveArea);
+  // Al entrar se busca solo y con el área activa: antes abría en "0
+  // resultados" hasta tocar Buscar, y esa búsqueda ignoraba el área.
+  // Solo al montar: los filtros del primer render son los iniciales.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void searchWithActiveArea(); }, []);
 
   const exportToCSV = () => {
     if (eventos.length === 0) return;
@@ -286,6 +299,7 @@ export default function ExplorePage() {
                   className="h-[calc(100vh-22rem)] min-h-[420px]"
                   showCities={true}
                   selectedEventId={selectedEventId}
+                  onEventClick={openAnalysis}
                 />
               ) : (
                 <div className="border-2 border-dashed border-border bg-muted rounded-lg p-12 text-center">
@@ -339,6 +353,7 @@ export default function ExplorePage() {
           )}
         </div>
       </div>
+      <GlobeEventPanel evento={analysisEvent} onClose={() => setAnalysisEvent(null)} />
     </div>
   );
 }

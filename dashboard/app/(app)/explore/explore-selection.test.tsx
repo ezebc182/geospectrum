@@ -11,15 +11,16 @@
  */
 
 import * as React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import es from '@/messages/es.json';
 import type { SeismicEvent } from '@/lib/types';
 
-const { mapPropsSpy, searchMock } = vi.hoisted(() => ({
+const { mapPropsSpy, panelPropsSpy, searchMock } = vi.hoisted(() => ({
   mapPropsSpy: vi.fn(),
+  panelPropsSpy: vi.fn(),
   searchMock: vi.fn(),
 }));
 
@@ -35,6 +36,20 @@ vi.mock('@/components/AdvancedSeismicMap', () => ({
 
 vi.mock('@/lib/api', () => ({
   seismicAPI: { searchEvents: searchMock },
+}));
+
+// Sin área elegida: el Explorador busca global al entrar.
+vi.mock('@/lib/areas', () => ({
+  getActiveArea: vi.fn().mockResolvedValue(null),
+}));
+
+// El panel de "Analizar evento" (#63) se reemplaza por un doble: lo que
+// importa acá es QUÉ evento recibe, no su contenido.
+vi.mock('@/components/GlobeEventPanel', () => ({
+  GlobeEventPanel: (props: { evento: SeismicEvent | null }) => {
+    panelPropsSpy(props);
+    return props.evento ? <div data-testid="panel-analisis" /> : null;
+  },
 }));
 
 import ExplorePage from './page';
@@ -102,5 +117,26 @@ describe('Explorador — selección de evento desde la lista', () => {
     expect(screen.getByTestId('mapa')).toBeTruthy();
     // ...y con el evento clickeado marcado.
     expect(ultimasPropsDelMapa().selectedEventId).toBe('evt-1');
+  });
+
+  it('al clickear una fila abre el análisis de ese evento', async () => {
+    renderExplore();
+    await buscar();
+
+    fireEvent.click(screen.getByRole('button', { name: es.explore.viewList }));
+    fireEvent.click(screen.getByText('Santiago, Chile'));
+
+    expect(screen.getByTestId('panel-analisis')).toBeTruthy();
+    expect(panelPropsSpy.mock.calls.at(-1)?.[0].evento.id).toBe('evt-1');
+  });
+
+  it('al clickear un marcador del mapa abre el análisis de ese evento', async () => {
+    renderExplore();
+    await buscar();
+
+    const onEventClick = ultimasPropsDelMapa().onEventClick as (id: string) => void;
+    act(() => onEventClick('evt-1'));
+
+    expect(panelPropsSpy.mock.calls.at(-1)?.[0].evento.id).toBe('evt-1');
   });
 });
