@@ -533,26 +533,14 @@ function SortableGroup({
       ref={setNodeRef}
       style={style}
       data-testid="builder-group"
-      role="button"
-      tabIndex={0}
-      aria-pressed={isActive}
-      aria-label={selectLabel}
       className={cn(
         'relative space-y-2 rounded-lg border bg-card p-3',
         isActive ? 'border-primary' : 'border-border',
         isDragging && 'border-dashed opacity-40'
       )}
+      // Atajo táctil sin rol: el control accesible es el botón "Elegir grupo" del encabezado,
+      // así la tarjeta no es un role=button con controles interactivos anidados.
       onClick={onSelect}
-      onKeyDown={(e) => {
-        // Solo el contenedor mismo activa el grupo con teclado — un
-        // Enter/Espacio dentro del input de título, del asa o de los botones
-        // internos NO debe re-disparar la selección.
-        if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
     >
       {isOver && draggingGroup && !isDragging && <InsertionLine />}
       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -568,6 +556,16 @@ function SortableGroup({
           <GripVertical className="h-5 w-5" />
         </button>
         {title}
+        <button
+          type="button"
+          aria-pressed={isActive}
+          aria-label={selectLabel}
+          title={selectLabel}
+          className={cn(TAP, isActive ? 'text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
+          onClick={onSelect}
+        >
+          <Check className={cn('h-4 w-4', !isActive && 'opacity-30')} />
+        </button>
         {actions}
       </div>
       <ul

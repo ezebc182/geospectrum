@@ -62,11 +62,11 @@ Convenciones para todo el change:
 
 ## Fase 5: i18n + QA del usuario
 
-- [ ] 5.1 `dashboard/messages/es.json` y `en.json`: claves `charts.spectrogramsPage.wall.*` — asa ("Arrastrar {name}"), "Mover a…", "Mover grupo a…", "Más acciones", Subir/Bajar/Quitar, "Agregar canales (a: {group})", "Columna {n}", estados (guardando, guardado, no se guardó, reintentar, sesión, "Este muro ya no existe"), pista de primer uso + "Entendido", "Suelte acá", anuncios dnd-kit (inicio, sobre, fin, cancelado) e instrucciones de lector. Español en usted.
-- [ ] 5.2 Reemplazar textos provisorios de las fases 2-4 por las claves; correr `dashboard/messages/parity.test.ts` y los tests de componentes (que deben buscar por el texto en español real).
-- [ ] 5.3 Auditoría de hex: `rg -n "#[0-9a-fA-F]{3,8}\b" dashboard/components/WallBuilder.tsx dashboard/components/WallManager.tsx` sin resultados; correr el test anti-hex del repo (`chart-chrome.test.ts`) por las dudas.
-- [ ] 5.4 Verificación final: suite completa de vitest del dashboard + `tsc --noEmit`; anotar en el PR las mutaciones hechas (1.9, 2.7, 2.11, 3.13) y su resultado rojo→verde.
-- [ ] 5.5 Checklist de QA para el usuario en el PR (prod, URL exacta de `/spectrograms` pestaña Muros, a 360 px y en escritorio, tema claro y oscuro):
+- [x] 5.1 `dashboard/messages/es.json` y `en.json`: claves `charts.spectrogramsPage.wall.*` — asa ("Arrastrar {name}"), "Mover a…", "Mover grupo a…", "Más acciones", Subir/Bajar/Quitar, "Agregar canales (a: {group})", "Columna {n}", estados (guardando, guardado, no se guardó, reintentar, sesión, "Este muro ya no existe"), pista de primer uso + "Entendido", "Suelte acá", anuncios dnd-kit (inicio, sobre, fin, cancelado) e instrucciones de lector. Español en usted.
+- [x] 5.2 Reemplazar textos provisorios de las fases 2-4 por las claves; correr `dashboard/messages/parity.test.ts` y los tests de componentes (que deben buscar por el texto en español real).
+- [x] 5.3 Auditoría de hex: `rg -n "#[0-9a-fA-F]{3,8}\b" dashboard/components/WallBuilder.tsx dashboard/components/WallManager.tsx` sin resultados; correr el test anti-hex del repo (`chart-chrome.test.ts`) por las dudas.
+- [x] 5.4 Verificación final: suite completa de vitest del dashboard + `tsc --noEmit`; anotar en el PR las mutaciones hechas (1.9, 2.7, 2.11, 3.13) y su resultado rojo→verde.
+- [x] 5.5 Checklist de QA para el usuario en el PR (prod, URL exacta de `/spectrograms` pestaña Muros, a 360 px y en escritorio, tema claro y oscuro):
   - Carrusel de columnas con snap, una por vista; la página no scrollea en horizontal.
   - "Agregar canales" abre la hoja; agregar y cerrar.
   - Aire entre filas, grupos y columnas; filas cómodas para el dedo (≥ 44 px).
@@ -78,3 +78,11 @@ Convenciones para todo el change:
   - Teclado en escritorio: Tab al asa, Espacio, flechas, Espacio; Escape cancela.
   - Indicador: Guardando… → Guardado; recargar muestra el cambio; pasar a Tarjetas justo después de mover y volver conserva el cambio.
   - Cortar la red (DevTools offline) ⇒ "No se guardó" + Reintentar, el cambio sigue en pantalla; volver la red y Reintentar ⇒ Guardado.
+  - Cada grupo tiene en el encabezado un botón "Elegir grupo" (tilde, ≥ 44 px): el activo se ve resaltado y "Agregar canales (a: …)" cae en ese grupo; tocar el cuerpo de la tarjeta también lo elige. Con lector de pantalla (VoiceOver), la tarjeta NO se anuncia como botón y el selector se anuncia como "Elegir grupo, seleccionado/no seleccionado".
+  - Textos del armador en usted: sin sesión dice "Inicie sesión para guardar muros"; nombre repetido dice "Ya tiene un muro con ese nombre".
+
+**Notas de cierre de Fase 5** (2026-12-06):
+- 5.1/5.2: las claves ya existían desde las fases 2-4 (ningún texto quedó fijo en `WallBuilder`/`WallManager`; el escaneo solo encontró comentarios). Se pasaron a usted las 4 claves con voseo de `charts.spectrogramsPage.wall` (`emptyGroup`, `nameTaken`, `invalidLayout`, `needSession`; esta última es exclusiva del muro). Tests de `WallManager` actualizados al texto nuevo.
+- Extra a11y: la tarjeta de grupo dejó de ser `role="button"` con controles anidados; el selector es un `<button aria-pressed>` explícito en el encabezado. Mutaciones: quitar su `onClick` ⇒ rojo (`aria-pressed` no cambia); reponer `role="button"` en la tarjeta ⇒ rojo. Ambas revertidas.
+- 5.3: `rg` de hex sin resultados; `chart-chrome.test.ts` verde dentro de la suite.
+- 5.4: suite completa 129 archivos / 1501 tests verdes; `tsc --noEmit` limpio. Las mutaciones 1.9, 2.7, 2.11 y 3.13 están registradas en sus tareas de fase.
