@@ -9,27 +9,33 @@
  * mockea porque jsdom no trae `matchMedia`.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import es from '@/messages/es.json';
 import type { UserPublic } from '@/lib/types';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { ToastProvider } from '@/components/ui/toast';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 import { AppSidebar } from './AppSidebar';
 
 const N = es.nav;
 
-const { authState, liveState } = vi.hoisted(() => ({
+const { authState, liveState, mobileState } = vi.hoisted(() => ({
   authState: { user: null as UserPublic | null },
   liveState: { status: 'offline' as const },
+  mobileState: { value: false },
 }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
+  // LocaleSwitcher (pie del sidebar mobile) usa el router para refrescar.
+  useRouter: () => routerStub,
 }));
+
+const routerStub = { refresh: () => {}, push: () => {} };
 
 vi.mock('@/hooks/use-auth', () => ({
   useAuth: () => authState,
@@ -40,28 +46,34 @@ vi.mock('@/hooks/use-live-events', () => ({
 }));
 
 vi.mock('@/hooks/use-mobile', () => ({
-  useIsMobile: () => false,
+  useIsMobile: () => mobileState.value,
 }));
 
 function renderSidebar(role: UserPublic['role']) {
   authState.user = { id: 'u1', email: 'yo@example.com', role };
   render(
     <NextIntlClientProvider locale="es-AR" messages={es}>
-      <TooltipProvider>
-        <SidebarProvider>
-          <AppSidebar />
-        </SidebarProvider>
-      </TooltipProvider>
+      <ToastProvider>
+        <TooltipProvider>
+          <SidebarProvider>
+            {/* En mobile el sidebar es una hoja cerrada: el trigger la abre. */}
+            <SidebarTrigger />
+            <AppSidebar />
+          </SidebarProvider>
+        </TooltipProvider>
+      </ToastProvider>
     </NextIntlClientProvider>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mobileState.value = false;
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe('AppSidebar — entrada Feedback para todos', () => {
@@ -97,5 +109,31 @@ describe('AppSidebar — disparador de reporte en la base', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: F.button }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('AppSidebar — idioma en el pie solo en mobile (Q1)', () => {
+  it('en mobile, con la hoja abierta, el pie ofrece el botón "Idioma"', () => {
+    // jsdom no trae ResizeObserver y Radix lo usa al montar la hoja abierta.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    mobileState.value = true;
+    renderSidebar('viewer');
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Sidebar' }));
+    const sheet = screen.getByRole('dialog');
+    const footer = sheet.querySelector('[data-sidebar="footer"]');
+    expect(footer).not.toBeNull();
+    expect(within(footer as HTMLElement).getByRole('button', { name: es.common.language })).toBeInTheDocument();
+  });
+
+  it('en escritorio no hay botón "Idioma" en el sidebar (ya está en el header)', () => {
+    renderSidebar('viewer');
+    expect(screen.queryByRole('button', { name: es.common.language })).toBeNull();
   });
 });

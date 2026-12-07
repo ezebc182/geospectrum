@@ -115,7 +115,7 @@ export function NotificationBell() {
         // Ancla del tour de onboarding (Decision 7 de email-invitations).
         data-tour-id="alerts-bell"
         aria-label={t('bellAria', { count: unreadCount })}
-        className="relative flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent pointer-coarse:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {/* El badge cuenta lo NO LEÍDO: marcar todas limpia la campanita

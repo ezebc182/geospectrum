@@ -137,9 +137,11 @@ export function AreaSelector({ onAreaChange }: AreaSelectorProps) {
         // Ancla del tour de onboarding (Decision 7 de email-invitations).
         data-tour-id="area-selector"
         aria-label={t('selectorAria', { area: activeLabel })}
-        className="flex max-w-[16rem] items-center gap-2 rounded-lg border-2 border-gray-300 px-3 py-2 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 dark:border-gray-700"
+        // min-w-0 + globo oculto en mobile: a 360 px quedan ~120 px para el
+        // nombre (presupuesto D2 de app-mobile-first).
+        className="flex min-w-0 max-w-[16rem] items-center gap-2 rounded-lg border-2 border-gray-300 px-2 py-2 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 pointer-coarse:min-h-11 sm:px-3 dark:border-gray-700"
       >
-        <Globe className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+        <Globe className="hidden h-4 w-4 shrink-0 text-gray-500 sm:block" aria-hidden="true" />
         {/* `truncate` porque hay nombres largos ("Papúa Nueva Guinea y
             Melanesia") que si no ensanchan el header y descolocan el resto. */}
         <span className="truncate">{activeLabel}</span>

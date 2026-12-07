@@ -28,20 +28,26 @@ export default function AppShellLayout({
       <LocaleSync />
       <AppSidebar />
       <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <div className="flex items-center gap-2">
-            <SidebarTrigger />
-            <Separator orientation="vertical" className="h-5" />
+        {/* Presupuesto de 360 px (D2): el grupo izquierdo se encoge (el nombre
+            del área se recorta) y el derecho conserva sus targets de 44 px. */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-2 sm:gap-2 sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+            <SidebarTrigger className="pointer-coarse:size-11" />
+            <Separator orientation="vertical" className="hidden h-5 sm:block" />
             <AreaHeader />
             {/* Salto rápido entre estaciones, a mano como el área: pedido
                 del 2026-08-26. Filtra el catálogo local; la búsqueda FDSN
                 completa sigue en /stations. */}
             <StationQuickSearch />
           </div>
-          <div className="flex items-center gap-2">
-            {/* Acceso rápido al idioma, visible en toda la app autenticada
-                (spec "Selector de idioma en el header y en Settings"). */}
-            <LocaleSwitcher />
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            {/* Acceso rápido al idioma desde sm (spec "Selector de idioma en
+                el header y en Settings"). Por debajo de 640 px sale del
+                header para dejarle lugar al área (Q1) y se ofrece en el pie
+                del sidebar mobile. */}
+            <div className="hidden sm:flex">
+              <LocaleSwitcher />
+            </div>
             <NotificationBell />
             <UserMenu />
           </div>

@@ -163,3 +163,12 @@ describe('NotificationBell — leídas', () => {
     expect((row as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('NotificationBell — target táctil (F1 de app-mobile-first)', () => {
+  it('la campanita mide 44 × 44 px con puntero táctil', async () => {
+    arrange([]);
+    renderBell();
+    const trigger = await waitFor(() => screen.getByLabelText('Alertas sin leer: 0'));
+    expect(trigger).toHaveClass('pointer-coarse:size-11', 'inline-flex', 'items-center', 'justify-center');
+  });
+});

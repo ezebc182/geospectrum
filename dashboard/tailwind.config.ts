@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 const config: Config = {
   content: [
@@ -115,7 +116,14 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Variantes por tipo de puntero, con los mismos nombres que Tailwind v4
+    // trae de fábrica: una migración futura no tiene que tocar estas clases.
+    plugin(({ addVariant }) => {
+      addVariant('pointer-coarse', '@media (pointer: coarse)');
+      addVariant('pointer-fine', '@media (pointer: fine)');
+    }),
+  ],
 };
 
 export default config;

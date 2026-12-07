@@ -89,5 +89,16 @@ export const config = {
   // manejan su propia autenticación con verifySession() y responden 401/403
   // (p. ej. /api/invitations/send). Un redirect 307 a la página HTML de
   // /login rompería a cualquier cliente fetch que espere esos códigos.
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|textures|geo).*)'],
+  //
+  // Kit PWA (íconos, favicons, lockups y los dos manifests por idioma): el
+  // navegador los pide SIN sesión al instalar la app o al pintar la pestaña;
+  // con el guard recibiría el HTML de /login en vez del archivo. La
+  // excepción está ANCLADA: directorios con barra final (`icons/`) y archivos
+  // exactos con `$`. Un lookahead suelto es por prefijo, así que `icons`
+  // dejaría afuera del guard a cualquier ruta futura `/iconsx` o `/icons-algo`.
+  // `apple-touch-icon` vive en `/icons/` y queda cubierto por esa excepción.
+  // `textures` y `geo` siguen siendo por prefijo (comportamiento previo).
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon\\.ico$|manifest\\.(?:es|en)\\.webmanifest$|icons/|favicons/|lockups/|textures|geo).*)',
+  ],
 };

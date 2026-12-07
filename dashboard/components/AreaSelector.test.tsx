@@ -157,3 +157,38 @@ describe('AreaSelector — i18n', () => {
     expect(screen.queryByText('Cascadia Subduction Zone')).toBeNull();
   });
 });
+
+describe('AreaSelector — trigger a 360 px (F1 de app-mobile-first)', () => {
+  const LONG_NAME = 'Sismicidad del Cinturón de Fuego del Pacífico Sur';
+
+  beforeEach(() => {
+    const custom = makeArea('custom_largo', LONG_NAME, false);
+    mockedListAreas.mockResolvedValue([...AREAS, custom]);
+    mockedGetActiveArea.mockResolvedValue({ area: custom, is_default: false } as unknown as Awaited<
+      ReturnType<typeof getActiveArea>
+    >);
+  });
+
+  async function getTrigger(): Promise<HTMLElement> {
+    renderSelector('es-AR', es);
+    return waitFor(() => screen.getByRole('button', { name: new RegExp(LONG_NAME) }));
+  }
+
+  it('el nombre accesible contiene el nombre completo del área (aunque se recorte)', async () => {
+    const trigger = await getTrigger();
+    expect(trigger).toHaveAccessibleName(`Área de interés: ${LONG_NAME}`);
+  });
+
+  it('el trigger puede encogerse y mide 44 px de alto con puntero táctil', async () => {
+    const trigger = await getTrigger();
+    expect(trigger).toHaveClass('min-w-0', 'pointer-coarse:min-h-11');
+  });
+
+  it('el nombre se recorta y el globo solo aparece desde sm', async () => {
+    const trigger = await getTrigger();
+    expect(screen.getByText(LONG_NAME)).toHaveClass('truncate');
+    const globe = trigger.querySelector('svg.lucide-globe');
+    expect(globe).not.toBeNull();
+    expect(globe).toHaveClass('hidden', 'sm:block');
+  });
+});

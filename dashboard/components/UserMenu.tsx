@@ -102,7 +102,7 @@ export function UserMenu() {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
+          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent pointer-coarse:min-h-11"
         >
           <UserAvatar user={user} />
           <div className="hidden min-w-0 flex-col sm:flex">

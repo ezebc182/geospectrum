@@ -1,11 +1,12 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { ToastProvider } from '@/components/ui/toast';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Familjen_Grotesk, IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
 import { UserWayWidget } from '@/components/UserWayWidget';
+import { toAppLocale } from '@/lib/locale';
 import { cn } from '@/lib/utils';
 
 const fontHeading = Familjen_Grotesk({
@@ -22,10 +23,39 @@ const fontMono = JetBrains_Mono({
   variable: '--font-mono',
 });
 
-export const metadata: Metadata = {
-  title: 'GeoSpectrum Dashboard',
-  description: 'Real-time seismic monitoring with USGS and INPRES integration',
+// Sin maximumScale/userScalable: bloquear el zoom falla WCAG 1.4.4.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  // Sin `cover`, env(safe-area-inset-*) vale 0 y los insets de globals.css no hacen nada.
+  viewportFit: 'cover',
+  themeColor: '#0A2540',
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  // El HTML ya es dinámico por locale: acá se elige cuál de los dos
+  // manifests estáticos de public/ enlazar.
+  const appLocale = toAppLocale(await getLocale());
+  const t = await getTranslations('metadata');
+  return {
+    applicationName: 'GeoSpectrum',
+    title: t('title'),
+    description: t('description'),
+    manifest: `/manifest.${appLocale}.webmanifest`,
+    icons: {
+      icon: [
+        { url: '/favicon.ico', sizes: 'any' },
+        { url: '/favicons/favicon-16.png', sizes: '16x16', type: 'image/png' },
+        { url: '/favicons/favicon-32.png', sizes: '32x32', type: 'image/png' },
+        { url: '/favicons/favicon-48.png', sizes: '48x48', type: 'image/png' },
+      ],
+      apple: '/icons/apple-touch-icon.png',
+    },
+    // statusBarStyle 'default': iOS no dibuja debajo de la barra de estado,
+    // así que el header no necesita env(safe-area-inset-top).
+    appleWebApp: { capable: true, title: 'GeoSpectrum', statusBarStyle: 'default' },
+  };
+}
 
 export default async function RootLayout({
   children,
