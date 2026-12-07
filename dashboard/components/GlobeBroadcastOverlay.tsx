@@ -932,8 +932,9 @@ export function GlobeBroadcastOverlay({
           )}
           {/* Popover simple (sin Radix: un dropdown con inputs se come el
               typeahead — ver la trampa documentada del repo) */}
+          {/* Mobile: right-[3.75rem] = FAB 48 px + 12 px, para que la columna flotante no lo tape. */}
           {showConfig && (
-            <div className="absolute right-0 top-full z-20 mt-2 w-52 rounded-lg border border-border bg-popover p-2 shadow-lg">
+            <div className="absolute right-0 top-full z-20 mt-2 w-52 max-md:right-[3.75rem] max-md:max-h-[60vh] max-md:overflow-y-auto rounded-lg border border-border bg-popover p-2 shadow-lg">
               {(
                 [
                   ['analytics', t('panelAnalytics')],

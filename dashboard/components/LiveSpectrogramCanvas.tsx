@@ -172,7 +172,7 @@ export function LiveSpectrogramCanvas({
     // SpectronetStrip. El punto de estado se conserva (spec §1: una estación
     // caída se ve negra CON punto rojo, y el muro no salta).
     return (
-      <div className="relative overflow-hidden bg-black" style={{ width, height }}>
+      <div className="relative max-w-full overflow-hidden bg-black" style={{ width, height }}>
         {/* Atenuar el canvas viejo es lo que se lee de reojo en un muro de ~74
             tiras: un punto de 6px no alcanza para distinguir una estación
             muerta de una viva. */}
@@ -180,7 +180,7 @@ export function LiveSpectrogramCanvas({
           ref={canvasRef}
           width={width}
           height={height}
-          className={`block ${isStale ? 'opacity-40 grayscale' : ''}`}
+          className={`block h-full w-full ${isStale ? 'opacity-40 grayscale' : ''}`}
         />
         {(isStale || status !== 'live') && (
           <span
