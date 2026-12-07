@@ -399,7 +399,8 @@
     "spectrogramsPage": {
       "title": "Spectrograms",
       "subtitle": "Monitoring {count} locations · {live} with live streaming",
-      "columns": "{count} columns",
+      "columns": "{count, plural, one {# column} other {# columns}}",
+      "columnsLabel": "Columns",
       "addCity": "Add City",
       "liveLegendLabel": "Live:",
       "liveLegendDescription": "real-time SeedLink streaming",
