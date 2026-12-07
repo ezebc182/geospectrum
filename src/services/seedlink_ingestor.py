@@ -500,7 +500,7 @@ if __name__ == "__main__":
     async def _main() -> None:
         bus = RedisPubSubBus(settings.redis_url)
         await bus.connect()
-        logger.info("seedlink_ingestor: conectado a Redis en %s", settings.redis_url)
+        logger.info("seedlink_ingestor: conectado a Redis en %s", settings.redis_url_for_logs)
 
         column_writer: Optional[TimescaleColumnWriter] = None
         if settings.timescaledb_dsn is not None:

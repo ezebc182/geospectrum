@@ -32,3 +32,12 @@ def test_watchdog_settings_tienen_defaults_seguros_sin_env_vars(monkeypatch):
     assert s.watchdog_ui_url is None
     assert s.watchdog_seedlink_stale_after_seconds == 600
     assert s.watchdog_api_url == "https://api.geospectrum.org/health"
+
+
+def test_redis_url_for_logs_strips_credentials():
+    # La URL de Railway trae la contraseña embebida: nunca debe llegar a los logs.
+    from src.config.settings import Settings
+
+    s = Settings(redis_url="redis://default:SECRETO@redis.railway.internal:6379")
+    assert s.redis_url_for_logs == "redis://redis.railway.internal:6379"
+    assert Settings(redis_url="redis://localhost:6379/0").redis_url_for_logs == "redis://localhost:6379/0"

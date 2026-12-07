@@ -234,7 +234,7 @@ if __name__ == "__main__":
 
         bus = RedisPubSubBus(settings.redis_url)
         await bus.connect()
-        logger.info("events_ingestor: conectado a Redis en %s", settings.redis_url)
+        logger.info("events_ingestor: conectado a Redis en %s", settings.redis_url_for_logs)
 
         # Cliente Redis PROPIO para el heartbeat, no el del bus: RedisPubSubBus
         # expone `.client` recién después de connect(), pero acoplar el
