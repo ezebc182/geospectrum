@@ -2,6 +2,7 @@
  * Cliente API para GeoSpectrum Service
  */
 
+import { ApiStatusError } from './auth';
 import type { AppLocale } from './locale';
 import type {
   BetaSignup,
@@ -401,6 +402,7 @@ export async function signupBeta(
   });
 
   if (!response.ok) {
-    throw new Error(`Beta signup failed: ${response.status}`);
+    // Con status: el form distingue el 429 (rate limit) del resto.
+    throw new ApiStatusError(response.status, `Beta signup failed: ${response.status}`);
   }
 }

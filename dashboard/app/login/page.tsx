@@ -8,6 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Activity, LogIn } from 'lucide-react';
 
+import { BetaSignupForm } from '@/components/beta/BetaSignupForm';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -240,7 +241,7 @@ function LoginPageContent() {
         <LocaleSwitcher />
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-16">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-16">
         <div className="w-full max-w-sm rounded-2xl border border-border bg-card/70 p-8 backdrop-blur">
           <p className="font-mono text-xs uppercase tracking-widest text-primary">
             {t('badge')}
@@ -369,14 +370,15 @@ function LoginPageContent() {
               </form>
             </>
           )}
-
-          <p className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
-            {t('noInvitation')}{' '}
-            <Link href="/" className="text-primary underline-offset-2 hover:underline">
-              geospectrum.org
-            </Link>
-          </p>
         </div>
+
+        {/* Form aparte del de login: no comparte submit ni el token de Turnstile. */}
+        <section aria-labelledby="waitlist-title" className="w-full max-w-sm px-1">
+          <p id="waitlist-title" className="text-sm text-muted-foreground">
+            {t('noInvitation')}
+          </p>
+          <BetaSignupForm idPrefix="waitlist" className="mt-3" />
+        </section>
       </main>
     </div>
   );
