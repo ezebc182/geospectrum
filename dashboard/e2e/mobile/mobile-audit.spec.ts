@@ -12,10 +12,15 @@
  *   AUDIT_ANON=1 AUDIT_BASE_URL=https://geospectrum.org AUDIT_CHANNEL=chrome \
  *     ./node_modules/.bin/playwright test -c e2e/mobile/playwright.mobile.config.ts --project audit-mobile
  *
- *   # Con la cuenta QA: la primera vez, el setup en una ventana visible para
- *   # resolver Turnstile; QA_EMAIL/QA_PASSWORD exportadas en la terminal.
+ *   # Con la cuenta QA: Turnstile rechaza el login automatizado, así que la
+ *   # persona inicia sesión a mano en un Chrome con el puerto de depuración
+ *   # (perfil descartable) y el setup copia la sesión por CDP. Pasos completos
+ *   # y advertencias de seguridad en el encabezado de auth.setup.ts.
+ *   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+ *     --remote-debugging-port=9222 --user-data-dir="$HOME/.cache/geospectrum-audit-chrome"
+ *   #   ...login a mano en https://geospectrum.org/login, y después:
  *   AUDIT_BASE_URL=https://geospectrum.org AUDIT_CHANNEL=chrome \
- *     ./node_modules/.bin/playwright test -c e2e/mobile/playwright.mobile.config.ts --project setup --headed
+ *     ./node_modules/.bin/playwright test -c e2e/mobile/playwright.mobile.config.ts --project setup
  *   AUDIT_BASE_URL=https://geospectrum.org AUDIT_CHANNEL=chrome \
  *     ./node_modules/.bin/playwright test -c e2e/mobile/playwright.mobile.config.ts --project audit-mobile --project audit-desktop
  */

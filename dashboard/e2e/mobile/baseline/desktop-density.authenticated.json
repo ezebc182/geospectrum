@@ -1,0 +1,19 @@
+{
+  "route": "/",
+  "header": {
+    "width": 1024,
+    "height": 56
+  },
+  "sidebarTrigger": {
+    "width": 28,
+    "height": 28
+  },
+  "buttons": {
+    "default": null,
+    "sm": {
+      "width": 79,
+      "height": 28
+    },
+    "icon-sm": null
+  }
+}
