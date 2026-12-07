@@ -176,11 +176,11 @@ export function SortableSpectrogramCard({
         />
       )}
 
-      {/* Handle de arrastre (visible al hover) */}
+      {/* Handle de arrastre: hover en desktop, siempre visible y de 44 px en táctil */}
       <button
         {...attributes}
         {...listeners}
-        className="absolute top-2 left-2 p-1 bg-black/60 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing z-30"
+        className="absolute top-2 left-2 p-1 bg-black/60 text-white rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center touch-none transition-opacity cursor-grab active:cursor-grabbing z-30"
         title={t('dragToReorder')}
       >
         <GripVertical className="h-3 w-3" />
@@ -189,7 +189,7 @@ export function SortableSpectrogramCard({
       {/* Botón eliminar (visible al hover) */}
       <button
         onClick={() => onRemove(city.id)}
-        className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 z-30"
+        className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center transition-opacity hover:bg-red-600 z-30"
         title={t('removeCity')}
       >
         <X className="h-3 w-3" />
