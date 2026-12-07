@@ -429,7 +429,22 @@
         "deleted": "Wall deleted.",
         "autosaveError": "Not saved",
         "autosaveRetry": "Retry",
-        "wallGone": "This wall no longer exists"
+        "wallGone": "This wall no longer exists",
+        "dragHandle": "Drag {name}",
+        "moveTo": "Move to…",
+        "moveGroupTo": "Move group to…",
+        "moreActions": "More actions",
+        "dropHere": "Drop here",
+        "groupTarget": "Column {number} · {title}",
+        "dndHint": "Drag groups and channels by their handle to reorder them or move them to another column. You can also use “Move to…”.",
+        "dndHintDismiss": "Got it",
+        "dndStart": "Picked up {name}.",
+        "dndOver": "{name} is over {target}.",
+        "dndOverNone": "{name} is not over a drop target.",
+        "dndEnd": "{name} was dropped in {target}.",
+        "dndEndNone": "{name} was dropped outside a target and stayed where it was.",
+        "dndCancel": "Dragging was cancelled. {name} stayed where it was.",
+        "dndInstructions": "To pick up a group or channel, press Space or Enter on its handle. Move it with the arrow keys, drop it with Space or Enter, or cancel with Escape."
       }
     }
   },
