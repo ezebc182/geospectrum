@@ -202,6 +202,11 @@
   .pb-safe-inset {
     padding-bottom: env(safe-area-inset-bottom);
   }
+  /* Header del shell: con viewport-fit=cover el notch/status bar tapa lo de
+     arriba; el inset lo baja (0 en escritorio y en navegadores sin notch). */
+  .pt-safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
   /* Contenido con la barra inferior debajo: su alto + safe-area + aire. */
   .pb-tabbar {
     padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1.5rem);

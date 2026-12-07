@@ -31,7 +31,11 @@ export default function AppShellLayout({
       <SidebarInset>
         {/* Presupuesto de 360 px (D2): el grupo izquierdo se encoge (el nombre
             del área se recorta) y el derecho conserva sus targets de 44 px. */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-2 sm:gap-2 sm:px-4">
+        {/* Debajo del notch: pt-safe-top con box-content suma el inset a los
+            56 px. En mobile queda fijo arriba (como la barra inferior) para que
+            el contenido scrolleado no pase por debajo del status bar; z entre
+            Leaflet (1000) y la barra inferior (1050). */}
+        <header className="box-content flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-2 pt-safe-top max-md:sticky max-md:top-0 max-md:z-[1040] max-md:bg-background sm:gap-2 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
             {/* Debajo de md la navegación es la barra inferior (F2b, D18). */}
             <SidebarTrigger className="hidden md:inline-flex" />
