@@ -54,11 +54,11 @@ Convenciones para todo el change:
 
 ## Fase 4: Mobile-first (hojas + carrusel)
 
-- [ ] 4.1 `WallBuilder.tsx`: extraer `CatalogPanel` interno; render inline `hidden md:block` y, en móvil, botón "Agregar canales (a: <grupo activo>)" `md:hidden` que abre `Sheet side="bottom"` con `max-h-[80dvh]` y scroll propio.
-- [ ] 4.2 `WallBuilder.tsx`: contenedor `flex flex-col md:flex-row`; columnas en carrusel `flex snap-x snap-mandatory overflow-x-auto` con columnas `w-[85vw] max-w-xs shrink-0 snap-start md:w-64`; sin scroll horizontal de la página fuera del carrusel.
-- [ ] 4.3 `WallBuilder.tsx`: con `useIsMobile` (`hooks/use-mobile.ts`), "Mover a…" y "Más acciones" se abren como `Sheet side="bottom"` con opciones `min-h-11`, cerrables con botón y Escape; en escritorio siguen como `DropdownMenu`.
-- [ ] 4.4 `WallBuilder.test.tsx`: con `useIsMobile` mockeado en `true` — el botón "Agregar canales" abre el catálogo en hoja y agregar un canal lo incorpora al grupo activo; "Mover a…" abre hoja y mueve; el asa y "Mover a…" siguen visibles. Clases `min-h-11` presentes en asa, "Mover a…", "Más acciones", agregar y descartar pista (lo que jsdom sí puede afirmar).
-- [ ] 4.5 Correr la suite de `WallBuilder`, `WallManager`, `wall-editor`, `use-wall-autosave`, `SpectronetWall` juntas y `tsc --noEmit`.
+- [x] 4.1 `WallBuilder.tsx`: extraer `CatalogPanel` interno; render inline `hidden md:block` y, en móvil, botón "Agregar canales (a: <grupo activo>)" `md:hidden` que abre `Sheet side="bottom"` con `max-h-[80dvh]` y scroll propio.
+- [x] 4.2 `WallBuilder.tsx`: contenedor `flex flex-col md:flex-row`; columnas en carrusel `flex snap-x snap-mandatory overflow-x-auto` con columnas `w-[85vw] max-w-xs shrink-0 snap-start md:w-64`; sin scroll horizontal de la página fuera del carrusel.
+- [x] 4.3 `WallBuilder.tsx`: con `useIsMobile` (`hooks/use-mobile.ts`), "Mover a…" y "Más acciones" se abren como `Sheet side="bottom"` con opciones `min-h-11`, cerrables con botón y Escape; en escritorio siguen como `DropdownMenu`.
+- [x] 4.4 `WallBuilder.test.tsx`: con `useIsMobile` mockeado en `true` — el botón "Agregar canales" abre el catálogo en hoja y agregar un canal lo incorpora al grupo activo; "Mover a…" abre hoja y mueve; el asa y "Mover a…" siguen visibles. Clases `min-h-11` presentes en asa, "Mover a…", "Más acciones", agregar y descartar pista (lo que jsdom sí puede afirmar).
+- [x] 4.5 Correr la suite de `WallBuilder`, `WallManager`, `wall-editor`, `use-wall-autosave`, `SpectronetWall` juntas y `tsc --noEmit`.
 
 ## Fase 5: i18n + QA del usuario
 
