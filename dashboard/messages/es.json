@@ -74,7 +74,8 @@
       "invalidCredentials": "Email o contraseña incorrectos.",
       "invalidCode": "Código inválido. Verifique el código de su app de autenticación o el código de respaldo.",
       "tooManyAttempts": "Demasiados intentos fallidos. Espere 15 minutos e intente de nuevo.",
-      "generic": "No se pudo iniciar sesión. Intente de nuevo en unos minutos."
+      "generic": "No se pudo iniciar sesión. Intente de nuevo en unos minutos.",
+      "turnstileFailed": "No pudimos verificar que usted no es un robot. Complete el desafío e intente de nuevo."
     }
   },
   "dashboard": {
