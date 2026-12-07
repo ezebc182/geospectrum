@@ -35,6 +35,11 @@ vi.mock('@/lib/auth', async (importOriginal) => {
   };
 });
 
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  signupBeta: vi.fn(),
+}));
+
 // next/script real no ejecuta nada en jsdom: este doble avisa "listo" al montar.
 vi.mock('next/script', () => ({
   default: ({ onReady }: { onReady?: () => void }) => {
@@ -47,11 +52,14 @@ vi.mock('next/script', () => ({
 
 import { ApiStatusError, getTurnstileSiteKey, login, verifyTotpLogin } from '@/lib/auth';
 
+import { signupBeta } from '@/lib/api';
+
 import LoginPage from './page';
 
 const mockedLogin = vi.mocked(login);
 const mockedVerify = vi.mocked(verifyTotpLogin);
 const mockedSiteKey = vi.mocked(getTurnstileSiteKey);
+const mockedSignupBeta = vi.mocked(signupBeta);
 
 function renderPage() {
   return render(
@@ -164,5 +172,69 @@ describe('LoginPage — Turnstile', () => {
     expect(api.reset).toHaveBeenCalledWith('widget-1');
     // Token consumido: hay que resolver el desafío otra vez.
     expect(screen.getByRole('button', { name: es.auth.signIn })).toBeDisabled();
+  });
+});
+
+describe('LoginPage — lista de espera', () => {
+  const beta = es.landing.footer.beta;
+
+  function joinWaitlist(email: string) {
+    fireEvent.change(screen.getByLabelText(beta.emailLabel), { target: { value: email } });
+    fireEvent.click(screen.getByRole('button', { name: beta.button }));
+  }
+
+  it('muestra el form debajo del login, con un input de email apto para móvil', () => {
+    renderPage();
+    expect(screen.getByText(es.auth.noInvitation)).toBeInTheDocument();
+    const input = screen.getByLabelText(beta.emailLabel);
+    expect(input).toHaveAttribute('type', 'email');
+    expect(input).toHaveAttribute('inputmode', 'email');
+    expect(input).toHaveAttribute('autocomplete', 'email');
+    expect(input).toHaveAttribute('enterkeyhint', 'send');
+    // Form propio: no debe ser el mismo <form> que el de credenciales.
+    expect(input.closest('form')).not.toBe(
+      screen.getByLabelText(es.auth.passwordLabel).closest('form'),
+    );
+  });
+
+  it('envía el email con el locale y el honeypot vacío, y confirma sin enumerar', async () => {
+    mockedSignupBeta.mockResolvedValue(undefined);
+    renderPage();
+    joinWaitlist('  nueva@ejemplo.org ');
+    expect(await screen.findByRole('status')).toHaveTextContent(beta.success);
+    expect(mockedSignupBeta).toHaveBeenCalledWith('nueva@ejemplo.org', '', 'es');
+    expect(mockedLogin).not.toHaveBeenCalled();
+  });
+
+  it('manda lo que haya en el honeypot para que el backend descarte al bot', async () => {
+    mockedSignupBeta.mockResolvedValue(undefined);
+    const { container } = renderPage();
+    const honeypot = container.querySelector('input[name="website"]') as HTMLInputElement;
+    fireEvent.change(honeypot, { target: { value: 'http://spam.example' } });
+    joinWaitlist('bot@ejemplo.org');
+    await waitFor(() =>
+      expect(mockedSignupBeta).toHaveBeenCalledWith('bot@ejemplo.org', 'http://spam.example', 'es'),
+    );
+  });
+
+  it('ante un 429 avisa que hubo demasiados intentos', async () => {
+    mockedSignupBeta.mockRejectedValue(new ApiStatusError(429, 'Beta signup failed: 429'));
+    renderPage();
+    joinWaitlist('nueva@ejemplo.org');
+    expect(await screen.findByRole('alert')).toHaveTextContent(beta.rateLimited);
+  });
+
+  it('ante otro error muestra el mensaje genérico', async () => {
+    mockedSignupBeta.mockRejectedValue(new ApiStatusError(500, 'Beta signup failed: 500'));
+    renderPage();
+    joinWaitlist('nueva@ejemplo.org');
+    expect(await screen.findByRole('alert')).toHaveTextContent(beta.error);
+  });
+
+  it('no llama al backend con un email mal formado', async () => {
+    renderPage();
+    joinWaitlist('no-es-email');
+    expect(await screen.findByRole('alert')).toHaveTextContent(beta.invalid);
+    expect(mockedSignupBeta).not.toHaveBeenCalled();
   });
 });

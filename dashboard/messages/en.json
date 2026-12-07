@@ -49,7 +49,7 @@
     "title": "Enter the control room",
     "subtitle": "Sign in with Google or with your email and password.",
     "googleButton": "Continue with Google",
-    "noInvitation": "No invitation? Join the waitlist at",
+    "noInvitation": "No invitation? Leave your email to join the waitlist.",
     "oauthErrors": {
       "cancelled": "You cancelled the Google sign-in.",
       "tokenExchangeFailed": "Google sign-in could not be completed.",
@@ -1014,7 +1014,8 @@
         "success": "Done — we'll let you know when a spot opens.",
         "invalid": "Enter a valid email.",
         "error": "Couldn't sign you up. Try again in a few minutes.",
-        "emailLabel": "Email for the beta"
+        "emailLabel": "Email for the beta",
+        "rateLimited": "Too many attempts. Please try again later."
       },
       "productColumn": "Product",
       "dataColumn": "Data",

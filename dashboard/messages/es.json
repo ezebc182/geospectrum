@@ -49,14 +49,14 @@
     "title": "Entrar a la sala de control",
     "subtitle": "Ingrese con Google o con su email y contraseña.",
     "googleButton": "Continuar con Google",
-    "noInvitation": "¿Sin invitación? Sumate a la lista de espera en",
+    "noInvitation": "¿Sin invitación? Deje su email y súmese a la lista de espera.",
     "oauthErrors": {
-      "cancelled": "Cancelaste el inicio de sesión con Google.",
+      "cancelled": "Canceló el inicio de sesión con Google.",
       "tokenExchangeFailed": "No se pudo completar el inicio de sesión con Google.",
       "invalidIdToken": "No se pudo completar el inicio de sesión con Google.",
-      "emailNotVerified": "Tu cuenta de Google no tiene el email verificado. Verificalo con Google e intentá de nuevo.",
-      "noInvitation": "El acceso es por invitación y tu cuenta todavía no tiene una. Sumate a la lista de espera o contactá a un administrador.",
-      "accountDeactivated": "Tu cuenta fue desactivada. Contactá a un administrador para recuperar el acceso.",
+      "emailNotVerified": "Su cuenta de Google no tiene el email verificado. Verifíquelo con Google e intente de nuevo.",
+      "noInvitation": "El acceso es por invitación y su cuenta todavía no tiene una. Súmese a la lista de espera o contacte a un administrador.",
+      "accountDeactivated": "Su cuenta fue desactivada. Contacte a un administrador para recuperar el acceso.",
       "googleRejected": "Google rechazó el inicio de sesión.",
       "generic": "No se pudo completar el inicio de sesión con Google."
     },
@@ -1014,7 +1014,8 @@
         "success": "Listo — le avisamos cuando haya cupo.",
         "invalid": "Ingrese un email válido.",
         "error": "No se pudo registrar. Intente de nuevo en unos minutos.",
-        "emailLabel": "Email para la beta"
+        "emailLabel": "Email para la beta",
+        "rateLimited": "Demasiados intentos. Pruebe de nuevo más tarde."
       },
       "productColumn": "Producto",
       "dataColumn": "Datos",

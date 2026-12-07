@@ -1004,7 +1004,7 @@ async def create_beta_signup(payload: BetaSignupRequest, request: Request) -> di
             requests_total.labels(endpoint="/beta-signups", status="429").inc()
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Demasiados intentos. Probá de nuevo más tarde.",
+                detail="Demasiados intentos. Pruebe de nuevo más tarde.",
             )
     except HTTPException:
         raise
