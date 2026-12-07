@@ -114,6 +114,7 @@ from src.api.deps import (
     require_min_role,
 )
 from src.services.email_service import EmailService
+from src.services.turnstile import verify_turnstile_token
 from src.services.invitation_service import (
     PENDING_PREDICATE_SQL,
     CannotInviteHigherRoleError,
@@ -459,6 +460,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET/GOOGLE_REDIRECT_URI no "
             "configurados — /auth/google/* responderá 503, login por "
             "password no afectado"
+        )
+
+    if not settings.turnstile_secret_key:
+        logger.warning(
+            "TURNSTILE_SECRET_KEY no configurada — POST /auth/login NO exige "
+            "Turnstile (aceptable solo en dev/tests)"
         )
 
     # Warm-up del helicorder (performance FDSN). Vive en ESTE proceso porque
@@ -1304,9 +1311,19 @@ async def register(
     return user
 
 
+@app.get("/auth/turnstile-config", tags=["auth"])
+async def turnstile_config() -> dict[str, str | None]:
+    """Site key pública de Turnstile para el form de /login (Vercel no ve las
+    variables de Railway). null si la verificación está deshabilitada: el
+    dashboard no dibuja el widget y el login sigue como antes."""
+    site_key = settings.turnstile_site_key if settings.turnstile_secret_key else None
+    return {"site_key": site_key}
+
+
 @app.post("/auth/login", tags=["auth"])
 async def login(
     payload: dict,
+    request: Request,
     response: Response,
     auth_service: AuthService = Depends(_get_auth_service),
     totp_limiter: Login2FAAttemptLimiter = Depends(_get_totp_login_attempt_limiter),
@@ -1324,6 +1341,27 @@ async def login(
     credenciales incorrectas, para no filtrar información. Se valida
     manualmente abajo y cualquier fallo cae en el mismo 401 genérico.
     """
+    # Turnstile ANTES del limiter y de la password: un desafío fallido no
+    # suma al contador del email (si sumara, cualquiera bloquearía la cuenta
+    # de otro sin resolver ningún desafío) y no toca la base. Sin secret
+    # configurado (dev/tests) no se exige.
+    if settings.turnstile_secret_key and not await verify_turnstile_token(
+        payload.get("turnstile_token"),
+        secret=settings.turnstile_secret_key,
+        remoteip=_client_ip(request),
+        expected_action="login",
+        allowed_hostnames=settings.turnstile_hostnames_set,
+    ):
+        requests_total.labels(endpoint="/auth/login", status="403").inc()
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "error": "turnstile failed",
+                "message": "No pudimos verificar que usted no es un robot. "
+                "Complete el desafío e intente de nuevo.",
+            },
+        )
+
     email = payload.get("email")
     password = payload.get("password")
     # Clave del limiter: email normalizado, exista o no la cuenta (no enumera).

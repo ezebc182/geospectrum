@@ -2024,3 +2024,100 @@ def test_login_redis_down_does_not_block_login(client):
 
     assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "mala"}).status_code == 401
     assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"}).status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Turnstile en POST /auth/login (paso de password).
+# ---------------------------------------------------------------------------
+
+import src.main as main_module  # noqa: E402
+
+
+@pytest.fixture
+def turnstile_on(monkeypatch):
+    """Secret configurado; siteverify reemplazado por un fake que registra
+    los argumentos y devuelve lo que diga `state["ok"]`."""
+    monkeypatch.setattr(settings, "turnstile_secret_key", "s3cr3t")
+    monkeypatch.setattr(settings, "turnstile_site_key", "0x-site")
+    state = {"ok": True, "calls": []}
+
+    async def fake_verify(token, **kwargs):
+        state["calls"].append((token, kwargs))
+        return state["ok"]
+
+    monkeypatch.setattr(main_module, "verify_turnstile_token", fake_verify)
+    return state
+
+
+def test_turnstile_config_null_without_secret(client, monkeypatch):
+    monkeypatch.setattr(settings, "turnstile_secret_key", None)
+    monkeypatch.setattr(settings, "turnstile_site_key", "0x-site")
+    assert client.get("/auth/turnstile-config").json() == {"site_key": None}
+
+
+def test_turnstile_config_returns_only_site_key(client, turnstile_on):
+    assert client.get("/auth/turnstile-config").json() == {"site_key": "0x-site"}
+
+
+def test_login_without_secret_does_not_require_token(client, monkeypatch):
+    monkeypatch.setattr(settings, "turnstile_secret_key", None)
+    _password_login_setup()
+    r = client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"})
+    assert r.status_code == 200
+
+
+def test_login_turnstile_ok_passes_token_action_and_ip(client, turnstile_on):
+    _password_login_setup()
+    r = client.post(
+        "/auth/login",
+        json={"email": "con2fa@example.com", "password": "correcta", "turnstile_token": "tok"},
+        headers={"x-forwarded-for": "203.0.113.7, 10.0.0.1"},
+    )
+    assert r.status_code == 200
+    token, kwargs = turnstile_on["calls"][0]
+    assert token == "tok"
+    assert kwargs["expected_action"] == "login"
+    assert kwargs["remoteip"] == "203.0.113.7"
+    assert kwargs["secret"] == "s3cr3t"
+    assert "localhost" not in kwargs["allowed_hostnames"]
+
+
+def test_login_turnstile_rejected_is_403_before_password_and_limiter(client, turnstile_on):
+    """Desafío fallido: 403, sin cookie, sin tocar la password ni el contador
+    del email (si sumara, se podría bloquear la cuenta ajena sin resolver nada)."""
+    turnstile_on["ok"] = False
+    fake_auth_service = _password_login_setup()
+
+    for _ in range(MAX_PASSWORD_LOGIN_ATTEMPTS + 2):
+        r = client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"})
+        assert r.status_code == 403
+        assert r.json()["error"] == "turnstile failed"
+        assert "usted" in r.json()["message"]
+        assert "session" not in r.cookies
+
+    fake_auth_service.get_user_by_email.assert_not_awaited()
+    fake_auth_service.verify_password.assert_not_called()
+    # El contador quedó intacto: con el desafío OK, la password correcta entra.
+    turnstile_on["ok"] = True
+    ok = client.post(
+        "/auth/login",
+        json={"email": "con2fa@example.com", "password": "correcta", "turnstile_token": "tok"},
+    )
+    assert ok.status_code == 200
+
+
+def test_login_missing_token_with_real_verifier_is_403(client, monkeypatch):
+    """Sin mockear el verificador: token ausente => 403 sin salir a la red."""
+    monkeypatch.setattr(settings, "turnstile_secret_key", "s3cr3t")
+    fake_auth_service = _password_login_setup()
+    r = client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"})
+    assert r.status_code == 403
+    assert r.json()["error"] == "turnstile failed"
+    fake_auth_service.verify_password.assert_not_called()
+
+
+def test_2fa_step_does_not_require_turnstile(client, turnstile_on):
+    """El segundo paso no pide token: el desafío ya se resolvió en el primero."""
+    _password_login_setup()
+    client.post("/auth/2fa/login-verify", json={"code": "123456"})
+    assert turnstile_on["calls"] == []

@@ -242,6 +242,23 @@ class Settings(BaseSettings):
     google_client_secret: Optional[str] = None
     google_redirect_uri: Optional[str] = None
 
+    # Cloudflare Turnstile en POST /auth/login (paso de password, no el de 2FA
+    # ni Google). Variables opt-in del servicio `api` de Railway:
+    #   TURNSTILE_SECRET_KEY  — sin ella la verificación queda DESHABILITADA
+    #                           (dev local, tests) y se avisa al arrancar.
+    #   TURNSTILE_SITE_KEY    — pública; el dashboard la lee de
+    #                           GET /auth/turnstile-config (Vercel no ve las
+    #                           variables de Railway).
+    #   TURNSTILE_HOSTNAMES   — CSV de hostnames del frontend que siteverify
+    #                           debe devolver. NUNCA localhost en producción.
+    turnstile_secret_key: Optional[str] = None
+    turnstile_site_key: Optional[str] = None
+    turnstile_hostnames: str = "geospectrum.org,www.geospectrum.org"
+
+    @property
+    def turnstile_hostnames_set(self) -> set[str]:
+        return {h.strip().lower() for h in self.turnstile_hostnames.split(",") if h.strip()}
+
     # URL pública del dashboard (Next.js) al que /auth/google/callback debe
     # redirigir tras resolver el login. Bug real detectado en verificación
     # manual: un redirect con ruta relativa ("/") lo resuelve el browser
