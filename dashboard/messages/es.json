@@ -320,6 +320,8 @@
       "panelFeed": "Feed de eventos",
       "panelTicker": "Ticker",
       "billboardMode": "Modo cartelera",
+      "hideFeed": "Ocultar listado de eventos",
+      "showFeed": "Mostrar listado de eventos",
       "billboardClose": "Cerrar cartelera",
       "billboardNext": "Siguiente panel",
       "billboardPrev": "Panel anterior",

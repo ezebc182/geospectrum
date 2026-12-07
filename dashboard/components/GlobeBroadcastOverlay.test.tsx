@@ -7,7 +7,7 @@ import es from '@/messages/es.json';
 import type { SeismicEvent } from '@/lib/types';
 import { globePointId } from '@/lib/globe-data';
 import { AREA_CHANGED_EVENT } from '@/lib/area-events';
-import { GlobeBroadcastOverlay, type GlobeBroadcastOverlayProps } from './GlobeBroadcastOverlay';
+import { GlobeBroadcastOverlay, fitGlobeAltitude, type GlobeBroadcastOverlayProps } from './GlobeBroadcastOverlay';
 
 const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getActiveAreaMock } =
   vi.hoisted(() => ({
@@ -299,7 +299,7 @@ describe('GlobeBroadcastOverlay', () => {
     const { container } = renderOverlay();
     // El portal saca el overlay del container de RTL.
     expect(container.querySelector('.fixed')).toBeNull();
-    expect(document.body.querySelector('.fixed.inset-0')).toBeTruthy();
+    expect(document.body.querySelector('.fixed.inset-x-0')).toBeTruthy();
   });
 
   it('embebido renderiza en el árbol, sin fixed, con el alto pedido', () => {
@@ -1052,5 +1052,31 @@ describe('mobile (< md): sin superposiciones', () => {
       'max-md:w-full',
       'max-md:h-[38%]',
     );
+  });
+});
+
+describe('mobile: globo entero, listado ocultable y controles flotantes', () => {
+  it('fitGlobeAltitude: escritorio conserva 1,35; un teléfono vertical se aleja hasta que entra el ancho', () => {
+    expect(fitGlobeAltitude(1440, 800)).toBe(1.35);
+    const phone = fitGlobeAltitude(390, 640);
+    expect(phone).toBeGreaterThan(2.5);
+    // el planeta (radio 1) entra en el FOV horizontal a esa distancia
+    const halfFovH = Math.atan(Math.tan((25 * Math.PI) / 180) * (390 / 640));
+    expect(Math.asin(1 / (1 + phone))).toBeLessThan(halfFovH);
+  });
+
+  it('el botón flotante de listado lo oculta y lo vuelve a mostrar', () => {
+    renderOverlay();
+    const fabs = within(screen.getByTestId('broadcast-fabs'));
+    expect(screen.getByTestId('broadcast-feed-panel')).toBeInTheDocument();
+    fireEvent.click(fabs.getByRole('button', { name: es.globe.broadcast.hideFeed }));
+    expect(screen.queryByTestId('broadcast-feed-panel')).not.toBeInTheDocument();
+    fireEvent.click(fabs.getByRole('button', { name: es.globe.broadcast.showFeed }));
+    expect(screen.getByTestId('broadcast-feed-panel')).toBeInTheDocument();
+  });
+
+  it('en pantalla completa queda por encima del header y la barra inferior mobile', () => {
+    renderOverlay({ fullscreen: true });
+    expect(screen.getByTestId('broadcast-root')).toHaveClass('z-[1060]');
   });
 });

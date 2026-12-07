@@ -320,6 +320,8 @@
       "panelFeed": "Event feed",
       "panelTicker": "Ticker",
       "billboardMode": "Billboard mode",
+      "hideFeed": "Hide event list",
+      "showFeed": "Show event list",
       "billboardClose": "Close billboard",
       "billboardNext": "Next panel",
       "billboardPrev": "Previous panel",
