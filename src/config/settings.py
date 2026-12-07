@@ -5,6 +5,7 @@ Todas las variables de entorno se cargan aquí de forma tipada.
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
+from urllib.parse import urlsplit, urlunsplit
 
 
 class Settings(BaseSettings):
@@ -190,6 +191,15 @@ class Settings(BaseSettings):
     # Redis
     redis_url: str = "redis://localhost:6379/0"
     redis_password: Optional[str] = None
+
+    @property
+    def redis_url_for_logs(self) -> str:
+        """redis_url sin credenciales: la URL de Railway trae la contraseña
+        embebida y se estaba imprimiendo en los logs de arranque."""
+        parts = urlsplit(self.redis_url)
+        host = parts.hostname or ""
+        netloc = f"{host}:{parts.port}" if parts.port else host
+        return urlunsplit(parts._replace(netloc=netloc))
 
     # Cloudflare R2 (screenshot attachment, feedback-screenshot-attachment).
     # Optional[str] = None a propósito: sin configurar, POST

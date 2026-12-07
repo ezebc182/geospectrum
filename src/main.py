@@ -238,7 +238,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     try:
         await event_bus.connect()
-        logger.info("EventBus (Redis) conectado: %s", settings.redis_url)
+        logger.info("EventBus (Redis) conectado: %s", settings.redis_url_for_logs)
     except Exception:
         logger.warning(
             "EventBus (Redis) no disponible — /ws/spectrogram no funcionará "
@@ -273,7 +273,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         await metrics_store.connect()
         app.state.metrics_store = metrics_store
-        logger.info("MetricsStore (Redis) conectado: %s", settings.redis_url)
+        logger.info("MetricsStore (Redis) conectado: %s", settings.redis_url_for_logs)
     except Exception:
         logger.warning(
             "MetricsStore: Redis no disponible, métricas deshabilitadas",
@@ -293,7 +293,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # garantía de seguridad crítica como la firma JWT.
     try:
         await totp_login_attempt_redis.ping()
-        logger.info("Rate-limiter de 2FA login-verify (Redis) conectado: %s", settings.redis_url)
+        logger.info("Rate-limiter de 2FA login-verify (Redis) conectado: %s", settings.redis_url_for_logs)
     except Exception:
         logger.warning(
             "Redis no disponible para el rate-limiter de POST "

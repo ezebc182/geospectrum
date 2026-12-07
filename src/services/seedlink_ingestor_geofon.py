@@ -61,7 +61,7 @@ if __name__ == "__main__":
         bus = RedisPubSubBus(settings.redis_url)
         await bus.connect()
         logger.info(
-            "seedlink_ingestor_geofon: conectado a Redis en %s", settings.redis_url
+            "seedlink_ingestor_geofon: conectado a Redis en %s", settings.redis_url_for_logs
         )
 
         column_writer: Optional[TimescaleColumnWriter] = None
