@@ -43,7 +43,10 @@
       "viewer": "Viewer"
     },
     "stations": "Stations",
-    "feedback": "Feedback"
+    "feedback": "Feedback",
+    "more": "More",
+    "mobileNav": "Main navigation",
+    "spectrogramsShort": "Spectra"
   },
   "auth": {
     "badge": "Invitation-only access",
@@ -147,6 +150,10 @@
       "page": "Page {current} of {total}",
       "previous": "Previous page",
       "next": "Next page"
+    },
+    "chips": {
+      "minMagnitude": "M ≥ {value}",
+      "maxMagnitude": "M ≤ {value}"
     }
   },
   "filters": {
@@ -247,7 +254,8 @@
       "reviewed": "Reviewed",
       "preliminary": "Preliminary",
       "source": "Source"
-    }
+    },
+    "magnitudeLegend": "Magnitude"
   },
   "globe": {
     "loadingGlobe": "Loading globe…",

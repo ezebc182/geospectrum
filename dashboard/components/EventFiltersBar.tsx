@@ -20,6 +20,7 @@ import { ChevronDown, Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FilterSheet, useFilterSheetSurface, type ActiveFilter } from '@/components/ui/filter-sheet';
 import {
   EMPTY_FILTERS,
   TIME_PERIODS,
@@ -39,6 +40,19 @@ function hasHiddenActiveFilters(filters: EventFilters): boolean {
     filters.sources.length > 0 ||
     filters.onlyFelt
   );
+}
+
+/** En línea (md+) respeta el colapso de "Más filtros"; en la hoja, siempre. */
+function SurfaceAware({
+  collapsed,
+  children,
+}: {
+  collapsed: boolean;
+  children: (inSheet: boolean) => React.ReactNode;
+}) {
+  const inSheet = useFilterSheetSurface() === 'sheet';
+  if (!inSheet && collapsed) return null;
+  return <>{children(inSheet)}</>;
 }
 
 interface EventFiltersBarProps {
@@ -93,90 +107,49 @@ export function EventFiltersBar({
     update({ sources: next });
   };
 
-  return (
-    <div
-      className={cn(
-        'space-y-3 rounded-lg border-2 border-border bg-muted/30 p-3',
-        className
-      )}
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[200px] flex-1">
-          <label
-            htmlFor="event-filter-query"
-            className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-          >
-            {t('searchByZone')}
-          </label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="event-filter-query"
-              type="search"
-              value={filters.query}
-              onChange={(event) => update({ query: event.target.value })}
-              placeholder={t('searchPlaceholder')}
-              className="pl-8"
-            />
-          </div>
-        </div>
+  // Filtros escondidos en la hoja (mobile): contador y chips de FilterSheet
+  // (design D24). La búsqueda no cuenta: queda siempre a la vista.
+  const activeFilters: ActiveFilter[] = [];
+  if (filters.minMagnitude !== null) {
+    activeFilters.push({
+      id: 'min-magnitude',
+      label: t('chips.minMagnitude', { value: filters.minMagnitude }),
+      onRemove: () => update({ minMagnitude: null }),
+    });
+  }
+  if (filters.maxMagnitude !== null) {
+    activeFilters.push({
+      id: 'max-magnitude',
+      label: t('chips.maxMagnitude', { value: filters.maxMagnitude }),
+      onRemove: () => update({ maxMagnitude: null }),
+    });
+  }
+  if (filters.period !== 'all') {
+    activeFilters.push({
+      id: 'period',
+      label: t(`periods.${filters.period}`),
+      onRemove: () => update({ period: 'all' }),
+    });
+  }
+  for (const source of filters.sources) {
+    activeFilters.push({ id: `source-${source}`, label: source, onRemove: () => toggleSource(source) });
+  }
+  if (filters.onlyFelt) {
+    activeFilters.push({ id: 'only-felt', label: t('onlyFelt'), onRemove: () => update({ onlyFelt: false }) });
+  }
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setShowMoreFilters((open) => !open)}
-          aria-expanded={showMoreFilters}
-          className="gap-1"
+  // El bloque de filtros: en línea (md+) solo con "Más filtros" abierto; en
+  // la hoja, siempre (si no, la hoja abriría vacía).
+  // Render prop y no un componente declarado acá adentro: un tipo nuevo en
+  // cada render remontaría los inputs y se perdería el foco al tipear.
+  const renderMoreFilters = (inSheet: boolean) => (
+        <div
+          className={
+            inSheet
+              ? 'flex flex-col gap-4'
+              : 'flex flex-wrap items-end gap-3 border-t border-border pt-3'
+          }
         >
-          <ChevronDown className={cn('h-4 w-4 transition-transform', showMoreFilters && 'rotate-180')} />
-          {t('moreFilters')}
-          {!showMoreFilters && hasHiddenActiveFilters(filters) && (
-            <Badge variant="default" className="ml-1 h-4 min-w-4 rounded-full px-1 font-data text-[10px]">
-              •
-            </Badge>
-          )}
-        </Button>
-
-        {isFiltered && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onChange(EMPTY_FILTERS)}
-            className="gap-1"
-          >
-            <X className="h-4 w-4" />
-            {t('clear')}
-          </Button>
-        )}
-
-        {/* `aria-live` para que un lector de pantalla anuncie el resultado:
-            sin esto, quien no ve la tabla no se entera de que el filtro hizo
-            algo. Vive junto a la búsqueda (siempre visible) y no dentro del
-            bloque colapsable, para que el conteo se vea aunque "Más filtros"
-            esté cerrado. */}
-        {/* Rich text de next-intl (<m>/<n>) en vez de partir la frase en
-            fragmentos: el orden de "N de M eventos" no es el mismo en inglés,
-            y concatenar pedazos deja la traducción atada al orden del español. */}
-        <span aria-live="polite" className="ml-auto text-sm text-muted-foreground">
-          {isFiltered
-            ? t.rich('matchedOfTotal', {
-                matched,
-                total,
-                m: (chunks) => (
-                  <span className="font-data font-semibold text-foreground">{chunks}</span>
-                ),
-                n: (chunks) => <span className="font-data">{chunks}</span>,
-              })
-            : t.rich('totalEvents', {
-                total,
-                n: (chunks) => <span className="font-data">{chunks}</span>,
-              })}
-        </span>
-      </div>
-
-      {showMoreFilters && (
-        <div className="flex flex-wrap items-end gap-3 border-t border-border pt-3">
           <div>
             <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t('magnitude')}
@@ -268,7 +241,7 @@ export function EventFiltersBar({
             </div>
           )}
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground pointer-coarse:min-h-11">
             <input
               type="checkbox"
               checked={filters.onlyFelt}
@@ -278,23 +251,114 @@ export function EventFiltersBar({
             {t('onlyFelt')}
           </label>
         </div>
-      )}
+  );
 
-      {isFiltered && matched === 0 && (
-        <p className="text-sm text-severity-moderate">
-          {t('noMatches')}
-          {dateRange && (
-            <>
-              {' '}
-              {t.rich('liveReportRange', {
-                min: dateRange.min,
-                max: dateRange.max,
-                d: (chunks) => <span className="font-data">{chunks}</span>,
-              })}
-            </>
-          )}
-        </p>
-      )}
-    </div>
+  return (
+    // En escritorio la fila de siempre (búsqueda, "Más filtros", "Limpiar",
+    // conteo) va entera en el slot `search`; "Más filtros" y "Limpiar" se
+    // ocultan debajo de md, donde los reemplazan el botón "Filtros" y el pie
+    // de la hoja. "Limpiar" de la hoja conserva la búsqueda (spec FilterSheet).
+    <FilterSheet
+      className={cn('gap-3 rounded-lg border-2 border-border bg-muted/30 p-3', className)}
+      search={
+        <div className="space-y-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-0 flex-1 md:min-w-[200px]">
+                  <label
+                    htmlFor="event-filter-query"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
+                    {t('searchByZone')}
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="event-filter-query"
+                      type="search"
+                      value={filters.query}
+                      onChange={(event) => update({ query: event.target.value })}
+                      placeholder={t('searchPlaceholder')}
+                      className="pl-8"
+                    />
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowMoreFilters((open) => !open)}
+                  aria-expanded={showMoreFilters}
+                  className="hidden gap-1 md:inline-flex"
+                >
+                  <ChevronDown className={cn('h-4 w-4 transition-transform', showMoreFilters && 'rotate-180')} />
+                  {t('moreFilters')}
+                  {!showMoreFilters && hasHiddenActiveFilters(filters) && (
+                    <Badge variant="default" className="ml-1 h-4 min-w-4 rounded-full px-1 font-data text-[10px]">
+                      •
+                    </Badge>
+                  )}
+                </Button>
+
+                {isFiltered && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onChange(EMPTY_FILTERS)}
+                    className="hidden gap-1 md:inline-flex"
+                  >
+                    <X className="h-4 w-4" />
+                    {t('clear')}
+                  </Button>
+                )}
+
+                {/* `aria-live` para que un lector de pantalla anuncie el resultado:
+                    sin esto, quien no ve la tabla no se entera de que el filtro hizo
+                    algo. Vive junto a la búsqueda (siempre visible) y no dentro del
+                    bloque colapsable, para que el conteo se vea aunque "Más filtros"
+                    esté cerrado. */}
+                {/* Rich text de next-intl (<m>/<n>) en vez de partir la frase en
+                    fragmentos: el orden de "N de M eventos" no es el mismo en inglés,
+                    y concatenar pedazos deja la traducción atada al orden del español. */}
+                <span aria-live="polite" className="ml-auto text-sm text-muted-foreground">
+                  {isFiltered
+                    ? t.rich('matchedOfTotal', {
+                        matched,
+                        total,
+                        m: (chunks) => (
+                          <span className="font-data font-semibold text-foreground">{chunks}</span>
+                        ),
+                        n: (chunks) => <span className="font-data">{chunks}</span>,
+                      })
+                    : t.rich('totalEvents', {
+                        total,
+                        n: (chunks) => <span className="font-data">{chunks}</span>,
+                      })}
+                </span>
+              </div>
+
+              {isFiltered && matched === 0 && (
+                <p className="text-sm text-severity-moderate">
+                  {t('noMatches')}
+                  {dateRange && (
+                    <>
+                      {' '}
+                      {t.rich('liveReportRange', {
+                        min: dateRange.min,
+                        max: dateRange.max,
+                        d: (chunks) => <span className="font-data">{chunks}</span>,
+                      })}
+                    </>
+                  )}
+                </p>
+              )}
+        </div>
+      }
+      activeFilters={activeFilters}
+      resultCount={matched}
+      onClear={() => onChange({ ...EMPTY_FILTERS, query: filters.query })}
+    >
+      <SurfaceAware collapsed={!showMoreFilters}>{renderMoreFilters}</SurfaceAware>
+    </FilterSheet>
   );
 }

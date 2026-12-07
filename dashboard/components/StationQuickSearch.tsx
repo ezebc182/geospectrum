@@ -68,7 +68,7 @@ export function StationQuickSearch() {
     >
       <DropdownMenuTrigger
         aria-label={t('triggerAria')}
-        className="flex h-8 items-center justify-center gap-2 rounded-md border border-border px-2 text-sm text-muted-foreground pointer-coarse:size-11 sm:pointer-coarse:w-auto hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-8 shrink-0 items-center justify-center gap-2 rounded-md border border-border px-2 text-sm text-muted-foreground pointer-coarse:size-11 sm:pointer-coarse:w-auto hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Search className="h-3.5 w-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">{t('trigger')}</span>

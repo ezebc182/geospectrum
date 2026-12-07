@@ -112,28 +112,20 @@ describe('AppSidebar — disparador de reporte en la base', () => {
   });
 });
 
-describe('AppSidebar — idioma en el pie solo en mobile (Q1)', () => {
-  it('en mobile, con la hoja abierta, el pie ofrece el botón "Idioma"', () => {
-    // jsdom no trae ResizeObserver y Radix lo usa al montar la hoja abierta.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    );
+describe('AppSidebar — sin sidebar en mobile (F2b, D18)', () => {
+  it('en mobile no renderiza nada: ni enlaces, ni hoja, ni "Idioma" (la navegación es la barra inferior)', () => {
     mobileState.value = true;
-    renderSidebar('viewer');
+    renderSidebar('admin');
+    expect(screen.queryByRole('link', { name: N.dashboard })).toBeNull();
+    expect(screen.queryByRole('button', { name: es.common.language })).toBeNull();
+    // Ni siquiera el trigger abre algo: no hay hoja lateral montada.
     fireEvent.click(screen.getByRole('button', { name: es.common.toggleSidebar }));
-    const sheet = screen.getByRole('dialog');
-    const footer = sheet.querySelector('[data-sidebar="footer"]');
-    expect(footer).not.toBeNull();
-    expect(within(footer as HTMLElement).getByRole('button', { name: es.common.language })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('en escritorio no hay botón "Idioma" en el sidebar (ya está en el header)', () => {
+  it('en escritorio sigue igual y sin botón "Idioma" (ya está en el header)', () => {
     renderSidebar('viewer');
+    expect(screen.getByRole('link', { name: N.dashboard })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: es.common.language })).toBeNull();
   });
 });

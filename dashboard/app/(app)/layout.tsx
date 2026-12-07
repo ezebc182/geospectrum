@@ -3,6 +3,7 @@ import { AreaHeader } from '@/components/AreaHeader';
 import { StationQuickSearch } from '@/components/StationQuickSearch';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { LocaleSync } from '@/components/LocaleSync';
+import { MobileTabBar } from '@/components/MobileTabBar';
 import { NotificationBell } from '@/components/NotificationBell';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { SupportBanner } from '@/components/SupportBanner';
@@ -32,7 +33,8 @@ export default function AppShellLayout({
             del área se recorta) y el derecho conserva sus targets de 44 px. */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-2 sm:gap-2 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-            <SidebarTrigger />
+            {/* Debajo de md la navegación es la barra inferior (F2b, D18). */}
+            <SidebarTrigger className="hidden md:inline-flex" />
             <Separator orientation="vertical" className="hidden h-5 sm:block" />
             <AreaHeader />
             {/* Salto rápido entre estaciones, a mano como el área: pedido
@@ -62,11 +64,14 @@ export default function AppShellLayout({
             adentro — y arrastra consigo al header de arriba, que vive en el
             mismo contenedor flex. min-width:auto es el default de flexbox,
             no cero; hay que pedirlo explícito. */}
-        <main className="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+        {/* max-md:pb-tabbar: el final del contenido queda por encima de la
+            barra inferior y de la safe-area (D19). */}
+        <main className="min-w-0 flex-1 px-4 py-8 max-md:pb-tabbar sm:px-6 lg:px-8">{children}</main>
         {/* Wizard de onboarding del primer login: se renderiza solo si
             /auth/me trae onboarding_completed_at null. Vive en el layout
             porque las anclas del tour (sidebar, header) también viven acá. */}
         <OnboardingGate />
+        <MobileTabBar />
       </SidebarInset>
     </SidebarProvider>
     </LiveEventsProvider>

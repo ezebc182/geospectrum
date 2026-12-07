@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import { reportFetcher } from '@/lib/api';
@@ -86,6 +86,17 @@ export default function DashboardPage() {
   // conectado a este setter, para que interacciones en el mapa nunca modifiquen la selección
   // de la tabla (spec Requirement "Sincronización unidireccional tabla → mapa", cláusula MUST NOT).
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  // Debajo de lg mapa y lista quedan apilados: activar una fila tiene que
+  // dejar el mapa a la vista (spec "En mobile, activar una fila muestra el
+  // mapa"). Se consulta el ancho al activar, no en el render (sin riesgo de
+  // hidratación). Lado a lado (lg+) no hace falta desplazar nada.
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const handleRowClick = useCallback((id: string) => {
+    setSelectedEventId(id);
+    if (window.matchMedia?.('(max-width: 1023px)').matches) {
+      mapContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
   const [visibleCounts, setVisibleCounts] = useState<{ visible: number; total: number }>({
     visible: 0,
     total: 0,
@@ -257,12 +268,17 @@ export default function DashboardPage() {
           flotante en esa misma esquina competía por el espacio y tapaba el
           botón. Acá el panel empuja el layout — angosto, con su propio
           scroll — en vez de flotar encima. */}
-      <div className="flex min-h-0 flex-1 items-start gap-4">
+      {/* Debajo de lg, apilados (mapa arriba, eventos abajo); desde lg, lado
+          a lado como siempre (4.1, D23). */}
+      <div
+        data-testid="map-events-row"
+        className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-start"
+      >
         {/* data-tour-id: ancla del tour de onboarding (Decision 7 de
             email-invitations) — atributo semántico propio, NUNCA anclar por
             clases ni estructura del DOM, que son volátiles. */}
-        <div className="min-w-0 flex-1" data-tour-id="map">
-          <div className="mb-4 flex items-center justify-between gap-2">
+        <div ref={mapContainerRef} className="min-w-0 flex-1 scroll-mt-4" data-tour-id="map">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-xl font-semibold text-foreground">
               <MapPin className="h-5 w-5" />
               {t('mapTitle')}
@@ -278,7 +294,7 @@ export default function DashboardPage() {
             eventos={eventosParaElMapa}
             region={region_monitorizada}
             areaGeometry={activeArea?.area.geometry ?? null}
-            className="h-[calc(100vh-20rem)] min-h-[500px]"
+            className="h-[60dvh] min-h-[320px] lg:h-[calc(100dvh-20rem)] lg:min-h-[500px]"
             showCities
             showPlateBoundaries
             selectedEventId={selectedEventId}
@@ -288,13 +304,15 @@ export default function DashboardPage() {
 
         {/* Toggle propio, separado del header del mapa: así nunca compite
             por espacio con el botón de Capas ni con el badge de conteo. */}
-        <div className="flex shrink-0 flex-col items-center gap-2 pt-11">
+        {/* Solo desde lg: apilado (mobile) el panel no tiene a quién cederle
+            el ancho, así que el toggle no tiene función. */}
+        <div className="hidden shrink-0 flex-col items-center gap-2 pt-11 lg:flex">
           <button
             type="button"
             onClick={toggleEventsPanel}
             aria-pressed={isEventsPanelOpen}
             aria-label={isEventsPanelOpen ? t('hideEventsPanel') : t('showEventsPanel')}
-            className="flex h-9 w-9 items-center justify-center rounded-md border-2 border-gray-300 hover:bg-muted/60 dark:border-gray-700"
+            className="flex h-9 w-9 items-center justify-center rounded-md border-2 border-gray-300 hover:bg-muted/60 pointer-coarse:size-11 dark:border-gray-700"
           >
             {isEventsPanelOpen ? (
               <PanelRightClose className="h-4 w-4" />
@@ -313,9 +331,14 @@ export default function DashboardPage() {
             reducía el flex-1 del mapa un poco más, y Leaflet — que no tiene
             invalidateSize() enganchado a un resize continuo — dibujaba los
             tiles desalineados en cada paso, viéndose como parpadeo. */}
-        <div className={`shrink-0 overflow-hidden ${reserveEventsPanelWidth ? 'w-full max-w-sm' : 'w-0'}`}>
+        {/* max-lg:*: sin toggle debajo de lg, el panel se fuerza visible y a
+            todo el ancho aunque el estado diga "cerrado" (D23). */}
+        <div
+          data-testid="events-panel"
+          className={`shrink-0 overflow-hidden max-lg:w-full max-lg:max-w-none ${reserveEventsPanelWidth ? 'w-full lg:max-w-sm' : 'w-0'}`}
+        >
           <div
-            className={`flex h-full w-full max-w-sm flex-col overflow-hidden rounded-xl border-2 border-gray-300 transition-[transform,opacity] duration-200 ease-out dark:border-gray-700 ${
+            className={`flex h-full w-full flex-col overflow-hidden rounded-xl border-2 border-gray-300 transition-[transform,opacity] duration-200 ease-out max-lg:translate-x-0 max-lg:opacity-100 lg:max-w-sm dark:border-gray-700 ${
               isEventsPanelOpen ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'
             }`}
           >
@@ -324,12 +347,13 @@ export default function DashboardPage() {
                 {t('recentEvents')}
               </h2>
             </div>
-            <div className="h-[calc(100vh-20rem)] min-h-[500px] overflow-y-auto bg-background p-2">
+            {/* Scroll propio solo lado a lado; apilado, scrollea la página. */}
+            <div className="bg-background p-2 lg:h-[calc(100dvh-20rem)] lg:min-h-[500px] lg:overflow-y-auto">
               <EventsTable
                 eventos={eventos}
                 limit={20}
                 filterable
-                onRowClick={setSelectedEventId}
+                onRowClick={handleRowClick}
                 selectedEventId={selectedEventId}
                 onFilteredEventsChange={setFilteredEventos}
               />

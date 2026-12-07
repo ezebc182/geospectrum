@@ -50,7 +50,14 @@ export function KPICard({
       <CardContent className={compact ? 'p-3' : undefined}>
         <div className="flex items-start justify-between">
           <div className="min-w-0 flex-1">
-            <p className={cn('truncate font-medium text-muted-foreground', compact ? 'text-xs' : 'text-sm')}>
+            {/* Compacto (grilla 2×2 de `/`): debajo de sm el rótulo envuelve en
+                vez de recortarse a 360 px (D21); desde sm, como siempre. */}
+            <p
+              className={cn(
+                'font-medium text-muted-foreground',
+                compact ? 'text-xs max-sm:leading-tight sm:truncate' : 'truncate text-sm'
+              )}
+            >
               {title}
             </p>
             <p

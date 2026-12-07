@@ -56,6 +56,11 @@ describe('SupportBanner — compacto en mobile', () => {
     expect(paragraph).toHaveClass('truncate');
   });
 
+  it('el enlace "Colaborar" mide 44 px de alto con puntero táctil (medía 28)', () => {
+    renderBanner();
+    expect(screen.getByRole('link', { name: T.cta })).toHaveClass('pointer-coarse:min-h-11');
+  });
+
   it('el botón de cierre tiene nombre accesible y mide 44 px salvo con puntero fino', () => {
     renderBanner();
     expect(screen.getByRole('button', { name: T.dismiss })).toHaveClass('size-11', 'pointer-fine:size-7');

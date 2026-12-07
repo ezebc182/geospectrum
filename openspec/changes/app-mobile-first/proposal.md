@@ -53,7 +53,7 @@ Una fase por PR, mergeadas en orden. Cada merge es un deploy a prod.
 ### Out of Scope
 
 - **Service worker, offline, push y geolocalización**: van en un change PWA posterior, que depende de F1 (manifest, `viewport-fit`, safe-area). Sin service worker la app es instalable en Android/Chrome según el navegador, pero **no se promete instalabilidad** como criterio de este change.
-- Layout mobile separado (bottom tab bar, shell distinto): se evalúa después de F2 junto con la PWA.
+- ~~Layout mobile separado (bottom tab bar, shell distinto): se evalúa después de F2 junto con la PWA.~~ **Superado (decisión del usuario, 2026-12-07)**: la barra de navegación inferior entra en el alcance como fase F2b (debajo de `md`: 4 pestañas + "Más", sin sidebar ni ☰). Escritorio sin cambios. Ver design "F2b" y tasks "F2b".
 - Primitiva `ResponsiveTable`: hay una sola `<table>` real.
 - Cambios de backend, de contrato de API o de esquema.
 - `dashboard/app/login` y la auth de `src/main.py`: otro agente trabaja ahí (Turnstile). F9 solo toca tamaños de targets en `/login` **después** de que ese trabajo esté mergeado.

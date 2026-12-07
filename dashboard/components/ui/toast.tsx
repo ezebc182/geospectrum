@@ -93,7 +93,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             onDismiss={() => setToasts((cola) => dismissToast(cola, toast.id))}
           />
         ))}
-        <ToastPrimitive.Viewport className="fixed bottom-0 right-0 z-[100] flex w-full max-w-sm flex-col gap-2 p-4 outline-none" />
+        <ToastPrimitive.Viewport className="fixed bottom-0 right-0 z-[100] flex w-full max-w-sm flex-col gap-2 p-4 outline-none max-md:pb-tabbar" />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );

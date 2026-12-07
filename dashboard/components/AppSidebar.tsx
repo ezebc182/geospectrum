@@ -1,26 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import {
-  Activity,
-  Antenna,
-  Compass,
-  Gauge,
-  Globe2,
-  LineChart,
-  MessageSquare,
-  MessageSquarePlus,
-  RadioTower,
-  UserCheck,
-} from 'lucide-react';
+import { Activity, MessageSquarePlus } from 'lucide-react';
 
 import { FeedbackWidget } from '@/components/feedback/FeedbackWidget';
 import { LiveIndicator } from '@/components/LiveIndicator';
-import { LocaleSwitcher } from '@/components/LocaleSwitcher';
-import { useAuth } from '@/hooks/use-auth';
+import { useNavRoutes } from '@/components/nav-routes';
 import { useLiveEvents } from '@/hooks/use-live-events';
 import {
   Sidebar,
@@ -36,20 +23,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 
-interface NavRoute {
-  href: string;
-  label: string;
-  icon: typeof Gauge;
-  /** Ancla del tour de onboarding (Decision 7 de email-invitations):
-   * atributo semántico propio sobre el elemento real, nunca clases CSS. */
-  tourId?: string;
-}
-
-const ADMIN_ROLES = ['admin', 'superadmin'];
-
 export function AppSidebar() {
-  const pathname = usePathname();
-  const { user } = useAuth();
   const t = useTranslations('nav');
   const tFeedback = useTranslations('feedback.widget');
   // Disparador del reporte: vive acá (base del sidebar) en vez de un botón
@@ -58,34 +32,12 @@ export function AppSidebar() {
   // Estado del stream compartido con la cartelera del globo. Fuera del
   // provider devuelve 'offline' en vez de romper (ver useLiveEvents).
   const { status: liveStatus } = useLiveEvents();
-  const isAdmin = user !== null && ADMIN_ROLES.includes(user.role);
+  const { routes, adminRoutes, isRouteActive } = useNavRoutes();
   const { isMobile } = useSidebar();
 
-  // Labels resueltas por hook dentro del componente (design, Decision 5:
-  // t() vive en componentes, nunca en constantes de módulo).
-  const routes: NavRoute[] = [
-    { href: '/', label: t('dashboard'), icon: Gauge },
-    { href: '/explore', label: t('explore'), icon: Compass },
-    { href: '/spectrograms', label: t('spectrograms'), icon: RadioTower },
-    { href: '/stations', label: t('stations'), icon: Antenna },
-    { href: '/globe', label: t('globe'), icon: Globe2, tourId: 'nav-globe' },
-    { href: '/analytics', label: t('analytics'), icon: LineChart },
-    // Tablero de feedback: para TODOS los autenticados (lo que cambia por rol
-    // es la interactividad, no la visibilidad) — por eso NO va en adminRoutes.
-    { href: '/feedback', label: t('feedback'), icon: MessageSquare },
-  ];
-
-  // Rutas de administración: sólo visibles para admin+. El gate real de
-  // permisos vive en el backend (require_min_role); esto es no mostrar
-  // puertas que la API va a cerrar igual. "Accesos" unifica lista de espera
-  // e invitaciones en una sola página con pestañas (pulido post-QA).
-  const adminRoutes: NavRoute[] = [{ href: '/admin/access', label: t('access'), icon: UserCheck }];
-
-  /** La entrada queda marcada también en las subrutas (`/stations/CI.USC..BHZ`
-   *  mantiene "Estaciones" activo). La comparación exacta se conserva para `/`,
-   *  que si no quedaría activa en toda la app. */
-  const isRouteActive = (href: string) =>
-    href === '/' ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  // Debajo de md la navegación es la barra inferior (F2b, design D18): sin
+  // sidebar ni hoja lateral. Corta también el atajo Ctrl+B a la hoja.
+  if (isMobile) return null;
 
   return (
     <Sidebar collapsible="icon">
@@ -128,7 +80,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {isAdmin && (
+        {adminRoutes.length > 0 && (
           <SidebarGroup>
             <SidebarGroupLabel>{t('groupAdmin')}</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -155,13 +107,6 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
-          {/* Por debajo de sm el selector de idioma sale del header (Q1):
-              en mobile se ofrece acá. En escritorio ya está en el header. */}
-          {isMobile && (
-            <SidebarMenuItem>
-              <LocaleSwitcher showLabel />
-            </SidebarMenuItem>
-          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => setFeedbackOpen(true)}

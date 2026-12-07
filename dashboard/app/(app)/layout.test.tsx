@@ -31,6 +31,7 @@ vi.mock('@/components/NotificationBell', () => ({ NotificationBell: () => <div d
 vi.mock('@/components/onboarding/OnboardingGate', () => ({ OnboardingGate: () => null }));
 vi.mock('@/components/SupportBanner', () => ({ SupportBanner: () => null }));
 vi.mock('@/components/UserMenu', () => ({ UserMenu: () => <div data-testid="user-menu" /> }));
+vi.mock('@/components/MobileTabBar', () => ({ MobileTabBar: () => <nav data-testid="tab-bar" /> }));
 
 import AppShellLayout from './layout';
 
@@ -84,5 +85,21 @@ describe('header del shell — presupuesto de 360 px (D2)', () => {
     // Desde F2 lo da Button `icon-sm` (D10): el layout ya no lo repite.
     const header = renderHeader();
     expect(header.querySelector('[data-sidebar="trigger"]')).toHaveClass('pointer-coarse:size-11');
+  });
+});
+
+describe('shell mobile con barra inferior (F2b, D18-D19)', () => {
+  it('el ☰ del sidebar no existe debajo de md', () => {
+    const header = renderHeader();
+    expect(header.querySelector('[data-sidebar="trigger"]')).toHaveClass('hidden', 'md:inline-flex');
+  });
+
+  it('la barra inferior está montada y el contenido deja lugar para ella debajo de md', () => {
+    const header = renderHeader();
+    const root = header.ownerDocument;
+    expect(root.querySelector('[data-testid="tab-bar"]')).not.toBeNull();
+    // SidebarInset también es un <main>: el del contenido es el interno.
+    const mains = root.querySelectorAll('main');
+    expect(mains[mains.length - 1]).toHaveClass('max-md:pb-tabbar', 'py-8');
   });
 });
