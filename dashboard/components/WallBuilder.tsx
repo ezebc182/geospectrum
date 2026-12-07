@@ -743,7 +743,7 @@ function BottomSheet({ title, children }: { title: string; children: ReactNode }
       side="bottom"
       showCloseButton={false}
       aria-describedby={undefined}
-      className="max-h-[80dvh] gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="max-h-[80dvh] gap-3 p-4 pb-safe"
     >
       <SheetTitle>{title}</SheetTitle>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>

@@ -145,7 +145,7 @@ export function GlobeEventPanel({ evento, onClose, showGlobeLink = true, othersC
     <Sheet open onOpenChange={handleOpenChange}>
       <SheetContent
         side="bottom"
-        className="max-h-[90dvh] overflow-y-auto rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-auto sm:max-w-lg"
+        className="sm:mx-auto sm:max-w-lg"
       >
         <SheetHeader>
           <SheetTitle className="flex items-center gap-3">

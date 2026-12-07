@@ -16,7 +16,8 @@
       "staleLabel": "Sin datos recientes",
       "staleTooltip": "El último dato es de hace más de 5 minutos: esto no es el ahora"
     },
-    "languageSyncFailed": "El idioma cambió en este navegador, pero no se pudo guardar en tu cuenta."
+    "languageSyncFailed": "El idioma cambió en este navegador, pero no se pudo guardar en tu cuenta.",
+    "toggleSidebar": "Mostrar u ocultar el menú lateral"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1289,5 +1290,14 @@
   "metadata": {
     "title": "GeoSpectrum — Monitoreo sísmico en tiempo real",
     "description": "Monitoreo sísmico global en tiempo real: eventos, espectrogramas y estaciones."
+  },
+  "filterSheet": {
+    "title": "Filtros",
+    "button": "Filtros",
+    "buttonWithCount": "Filtros ({count})",
+    "removeFilter": "Quitar filtro: {label}",
+    "showResults": "{count, plural, one {Ver # resultado} other {Ver # resultados}}",
+    "close": "Cerrar",
+    "clear": "Limpiar"
   }
 }

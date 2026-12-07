@@ -8,9 +8,11 @@
  * header, no su contenido.
  */
 import { cleanup, render } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui/tooltip';
+import es from '@/messages/es.json';
 
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('@/hooks/use-live-events', () => ({
@@ -38,11 +40,13 @@ afterEach(() => {
 
 function renderHeader(): HTMLElement {
   const { container } = render(
-    <TooltipProvider>
-      <AppShellLayout>
-        <p>contenido</p>
-      </AppShellLayout>
-    </TooltipProvider>,
+    <NextIntlClientProvider locale="es-AR" messages={es}>
+      <TooltipProvider>
+        <AppShellLayout>
+          <p>contenido</p>
+        </AppShellLayout>
+      </TooltipProvider>
+    </NextIntlClientProvider>,
   );
   const header = container.querySelector('header');
   if (!header) throw new Error('no hay <header>');
@@ -77,6 +81,7 @@ describe('header del shell — presupuesto de 360 px (D2)', () => {
   });
 
   it('el SidebarTrigger mide 44 px con puntero táctil', () => {
+    // Desde F2 lo da Button `icon-sm` (D10): el layout ya no lo repite.
     const header = renderHeader();
     expect(header.querySelector('[data-sidebar="trigger"]')).toHaveClass('pointer-coarse:size-11');
   });

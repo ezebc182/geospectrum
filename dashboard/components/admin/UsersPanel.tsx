@@ -448,7 +448,7 @@ function UserRow({
         title={roleReasonText ?? undefined}
         aria-describedby={roleReasonText ? roleReasonId : undefined}
         onChange={(event) => onRoleSelected(event.target.value as UserRole)}
-        className="flex h-8 w-36 rounded-md border border-input bg-transparent px-2 py-1 text-xs shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-8 w-36 rounded-md border border-input bg-transparent px-2 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
         {!assignableRoles.includes(user.role) && (
           <option value={user.role}>{tRoles(user.role)}</option>

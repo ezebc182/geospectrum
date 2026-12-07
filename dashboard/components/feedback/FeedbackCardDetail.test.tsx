@@ -118,6 +118,16 @@ describe('FeedbackCardDetail — con screenshot_key', () => {
     await waitFor(() => expect(thumbButton).toHaveFocus());
   });
 
+  it('el lightbox queda excluido de la hoja inferior mobile (mobileSheet={false})', async () => {
+    getScreenshotDownloadUrlMock.mockResolvedValue({ url: 'https://r2.example/thumb.png', expires_at: '2026-09-03T00:05:00Z' });
+    renderDetail(buildReport({ id: 'd4', screenshot_key: 'feedback-screenshots/dddd.png' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: B.screenshotThumbnailAlt }));
+    const lightbox = await screen.findByRole('dialog', { name: B.screenshotLightboxTitle });
+    expect(lightbox).not.toHaveClass('max-md:bottom-0');
+    expect(lightbox).toHaveClass('sm:max-w-3xl');
+  });
+
   it('si getScreenshotDownloadUrl falla, el thumbnail degrada a imagen rota con alt descriptivo, sin lanzar', async () => {
     getScreenshotDownloadUrlMock.mockResolvedValue(null);
     renderDetail(buildReport({ id: 'd4', screenshot_key: 'feedback-screenshots/dddd.png' }));

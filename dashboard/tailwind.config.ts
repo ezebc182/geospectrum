@@ -109,10 +109,22 @@ const config: Config = {
           '0%': { transform: 'translateX(-100%)' },
           '100%': { transform: 'translateX(400%)' },
         },
+        // Animaciones mínimas propias (design D6): reemplazan a tw-animate-css,
+        // que es v4 y en 3.4 no generaba ninguna clase. Solo se anima lo que
+        // mobile percibe como nativo: el fundido del overlay y la hoja que sube.
+        'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+        'fade-out': { from: { opacity: '1' }, to: { opacity: '0' } },
+        'sheet-in': { from: { transform: 'translateY(100%)' }, to: { transform: 'translateY(0)' } },
+        'sheet-out': { from: { transform: 'translateY(0)' }, to: { transform: 'translateY(100%)' } },
       },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
         'indeterminate-bar': 'indeterminate-bar 1.2s ease-in-out infinite',
+        'fade-in': 'fade-in 150ms ease-out',
+        'fade-out': 'fade-out 150ms ease-in',
+        // Curva de las hojas de iOS.
+        'sheet-in': 'sheet-in 200ms cubic-bezier(0.32, 0.72, 0, 1)',
+        'sheet-out': 'sheet-out 200ms cubic-bezier(0.32, 0.72, 0, 1)',
       },
     },
   },

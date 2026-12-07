@@ -32,7 +32,7 @@ export default function AppShellLayout({
             del área se recorta) y el derecho conserva sus targets de 44 px. */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border px-2 sm:gap-2 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
-            <SidebarTrigger className="pointer-coarse:size-11" />
+            <SidebarTrigger />
             <Separator orientation="vertical" className="hidden h-5 sm:block" />
             <AreaHeader />
             {/* Salto rápido entre estaciones, a mano como el área: pedido

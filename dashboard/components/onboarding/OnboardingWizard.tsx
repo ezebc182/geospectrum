@@ -133,7 +133,7 @@ export function OnboardingWizard({ onFinished }: OnboardingWizardProps) {
         if (!open) handleSkip();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="md:max-w-md">
         {step === 1 ? (
           <>
             <DialogHeader>

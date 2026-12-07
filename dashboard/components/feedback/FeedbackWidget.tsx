@@ -39,6 +39,7 @@ import { useTranslations } from 'next-intl';
 import { useSWRConfig } from 'swr';
 
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -65,11 +66,6 @@ type Phase = 'idle' | 'open' | 'sending' | 'sent' | 'error';
 /** Resultado del último envío fallido, como dato: la traducción ocurre al
  * renderizar. `status: null` cubre fallo de red (sin respuesta HTTP). */
 type Outcome = { kind: 'failed'; status: number | null } | { kind: 'sessionExpired' };
-
-// Clases del `ui/input.tsx` adaptadas a un textarea (no existe ui/textarea.tsx
-// y no se agrega un primitivo para un solo uso).
-const TEXTAREA_CLASS =
-  'min-h-28 w-full min-w-0 resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40';
 
 interface FeedbackWidgetProps {
   /** Abierto/cerrado controlado desde afuera (AppSidebar). Sin trigger
@@ -243,7 +239,7 @@ export function FeedbackWidget({ open: openProp, onOpenChange: onOpenChangeProp 
 
   return (
     <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="md:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('title')}</DialogTitle>
             {/* Honestidad sobre lo capturado: qué viaja con el reporte. */}
@@ -282,7 +278,7 @@ export function FeedbackWidget({ open: openProp, onOpenChange: onOpenChangeProp 
               </div>
 
               <div className="flex flex-col gap-1">
-                <textarea
+                <Textarea
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
                   maxLength={MAX_BODY}
@@ -290,7 +286,7 @@ export function FeedbackWidget({ open: openProp, onOpenChange: onOpenChangeProp 
                   aria-label={t('placeholder')}
                   aria-invalid={isTooLong || undefined}
                   disabled={isSending}
-                  className={TEXTAREA_CLASS}
+                  className="min-h-28"
                 />
                 <p
                   className={cn('text-right text-xs', isTooLong ? 'text-destructive' : 'text-muted-foreground')}
