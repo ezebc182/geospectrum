@@ -9,7 +9,8 @@ import { defineConfig } from '@playwright/test';
  *   AUDIT_CHANNEL   canal del browser; 'chrome' si el chromium de Playwright
  *                   no está instalado.
  *   AUDIT_ANON=1    solo rutas públicas, sin sesión ni proyecto `setup`.
- *   QA_EMAIL / QA_PASSWORD  credenciales de la cuenta QA, SOLO por entorno.
+ *   AUDIT_CDP_URL   endpoint CDP del Chrome donde la persona inició sesión a mano
+ *                (por defecto http://127.0.0.1:9222; ver auth.setup.ts).
  *
  * Ver el README de la carpeta (comentario de mobile-audit.spec.ts) para los
  * comandos completos.
