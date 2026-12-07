@@ -344,7 +344,7 @@ export function InvitationsPanel() {
                 value={effectiveRole ?? ''}
                 disabled={effectiveRole === null}
                 onChange={(event) => setRole(event.target.value as UserRole)}
-                className="flex h-9 w-40 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-40 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {grantableRoles.map((r) => (
                   <option key={r} value={r}>
@@ -365,7 +365,7 @@ export function InvitationsPanel() {
                 id="invitation-locale"
                 value={emailLocale}
                 onChange={(event) => setEmailLocale(event.target.value as InvitationLocale)}
-                className="flex h-9 w-32 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-32 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {(['es', 'en'] as const).map((l) => (
                   <option key={l} value={l}>

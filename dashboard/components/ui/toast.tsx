@@ -116,8 +116,6 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       type={toast.variant === 'error' ? 'foreground' : 'background'}
       className={cn(
         'flex items-start gap-2 rounded-lg border p-3 text-sm shadow-lg backdrop-blur',
-        'data-[state=open]:animate-in data-[state=open]:slide-in-from-right-full',
-        'data-[state=closed]:animate-out data-[state=closed]:fade-out',
         VARIANT_STYLES[toast.variant],
       )}
     >

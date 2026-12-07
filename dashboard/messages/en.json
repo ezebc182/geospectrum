@@ -16,7 +16,8 @@
       "staleLabel": "No recent data",
       "staleTooltip": "The latest data is over 5 minutes old — this is not live"
     },
-    "languageSyncFailed": "Language changed in this browser, but it could not be saved to your account."
+    "languageSyncFailed": "Language changed in this browser, but it could not be saved to your account.",
+    "toggleSidebar": "Toggle sidebar"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1289,5 +1290,14 @@
   "metadata": {
     "title": "GeoSpectrum — Real-time seismic monitoring",
     "description": "Global real-time seismic monitoring: events, spectrograms and stations."
+  },
+  "filterSheet": {
+    "title": "Filters",
+    "button": "Filters",
+    "buttonWithCount": "Filters ({count})",
+    "removeFilter": "Remove filter: {label}",
+    "showResults": "{count, plural, one {Show # result} other {Show # results}}",
+    "close": "Close",
+    "clear": "Clear"
   }
 }

@@ -208,7 +208,7 @@ export function ProfileSection({
                 id="profile-locale"
                 value={selectedLocale}
                 onChange={(event) => handleLocaleChange(event.target.value as AppLocale)}
-                className="flex h-9 w-40 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-40 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {APP_LOCALES.map((locale) => (
                   <option key={locale} value={locale}>

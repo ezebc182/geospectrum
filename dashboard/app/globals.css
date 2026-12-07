@@ -1,7 +1,6 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@import "tw-animate-css";
 
 /*
  * Paleta "sala de control" — monitoreo sísmico industrial.
@@ -173,5 +172,15 @@
 @media (prefers-reduced-motion: reduce) {
   .broadcast-ticker {
     animation: none;
+  }
+}
+
+/*
+ * Padding inferior de safe-area para hojas y barras ancladas abajo (design
+ * D11). Vive en @layer utilities para admitir variantes (`max-md:pb-safe`).
+ */
+@layer utilities {
+  .pb-safe {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 }

@@ -27,7 +27,7 @@ export function buildSpotlightCard(
   // sobre el epicentro y lo apoya en un conector vertical.
   const anchor = document.createElement('div');
   anchor.className =
-    'absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center animate-in fade-in slide-in-from-bottom-2 duration-300';
+    'absolute bottom-0 left-0 flex -translate-x-1/2 flex-col items-center';
 
   const card = document.createElement('div');
   card.className = 'w-60 rounded-lg border border-border bg-card/90 p-3 font-mono backdrop-blur';

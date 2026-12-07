@@ -16,6 +16,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -37,10 +38,6 @@ export const CARD_DATE_FORMAT = {
   timeStyle: 'short',
   hourCycle: 'h23',
 } as const;
-
-// Mismas clases que el textarea del widget (no existe ui/textarea.tsx).
-const TEXTAREA_CLASS =
-  'min-h-24 w-full min-w-0 resize-y rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30';
 
 interface FeedbackCardDetailProps {
   report: FeedbackReport;
@@ -94,6 +91,8 @@ function ScreenshotLightbox({ reportId, open, onOpenChange, triggerRef }: Screen
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-label={t('screenshotLightboxTitle')}
+        // La imagen va centrada en todos los anchos, no como hoja inferior.
+        mobileSheet={false}
         className="sm:max-w-3xl"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -174,7 +173,7 @@ export function ScreenshotThumbnail({ reportId }: ScreenshotThumbnailProps) {
             setLightboxOpen(true);
           }
         }}
-        className="w-fit overflow-hidden rounded-md border border-border focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="w-fit overflow-hidden rounded-md border border-border focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- URL firmada externa (R2), no un asset de Next. */}
         <img src={url} alt={t('screenshotThumbnailAlt')} className="block h-20 w-20 object-cover" />
@@ -202,13 +201,13 @@ function CommentEditor({ report, onComment }: CommentEditorProps) {
       <label htmlFor={`feedback-comment-${report.id}`} className="text-sm font-medium">
         {t('label')}
       </label>
-      <textarea
+      <Textarea
         id={`feedback-comment-${report.id}`}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         maxLength={MAX_COMMENT}
         placeholder={t('placeholder')}
-        className={TEXTAREA_CLASS}
+        className="min-h-24"
       />
       <p className="text-right text-xs text-muted-foreground" aria-live="polite">
         {t('counter', { count: String(draft.length), max: String(MAX_COMMENT) })}
@@ -238,7 +237,7 @@ export function FeedbackCardDetail({ report, canManage, open, onOpenChange, onCo
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto md:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('board.detailTitle')}</DialogTitle>
           <DialogDescription>

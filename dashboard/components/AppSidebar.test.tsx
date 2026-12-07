@@ -125,7 +125,7 @@ describe('AppSidebar — idioma en el pie solo en mobile (Q1)', () => {
     );
     mobileState.value = true;
     renderSidebar('viewer');
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle Sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: es.common.toggleSidebar }));
     const sheet = screen.getByRole('dialog');
     const footer = sheet.querySelector('[data-sidebar="footer"]');
     expect(footer).not.toBeNull();
@@ -135,5 +135,22 @@ describe('AppSidebar — idioma en el pie solo en mobile (Q1)', () => {
   it('en escritorio no hay botón "Idioma" en el sidebar (ya está en el header)', () => {
     renderSidebar('viewer');
     expect(screen.queryByRole('button', { name: es.common.language })).toBeNull();
+  });
+});
+
+describe('AppSidebar — ítem activo resaltado (F2, Q5)', () => {
+  it('la ruta activa expone data-active="true" y declara su resaltado v3', () => {
+    renderSidebar('viewer');
+    const active = screen.getByRole('link', { name: N.dashboard });
+    expect(active).toHaveAttribute('data-active', 'true');
+    // `data-active:` (v4) no generaba CSS en 3.4: el ítem activo no se veía.
+    expect(active).toHaveClass('data-[active=true]:bg-sidebar-accent');
+    expect(screen.getByRole('link', { name: N.explore })).toHaveAttribute('data-active', 'false');
+  });
+
+  it('el botón del sidebar tiene nombre accesible traducido', () => {
+    renderSidebar('viewer');
+    expect(es.common.toggleSidebar).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: es.common.toggleSidebar }).length).toBeGreaterThan(0);
   });
 });
