@@ -343,6 +343,8 @@ export interface StationCatalogEntry {
 export interface WallGroup {
   title: string;
   channels: WallChannel[];
+  /** Id efímero SOLO del cliente (dnd-kit). stripGroupKeys lo quita antes de persistir. */
+  key?: string;
 }
 
 /**

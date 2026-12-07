@@ -6,15 +6,16 @@
  * como texto resuelto. El muro "Global" no es editable: solo se duplica.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useToast } from '@/components/ui/toast';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import { seismicAPI } from '@/lib/api';
 import { ApiStatusError } from '@/lib/auth';
 import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
-import type { WallLayout } from '@/lib/types';
-import { createEmptyLayout } from '@/lib/wall-editor';
+import { useWallAutosave } from '@/hooks/use-wall-autosave';
+import type { Wall, WallLayout } from '@/lib/types';
+import { createEmptyLayout, stripGroupKeys, withGroupKeys } from '@/lib/wall-editor';
 import { createWall, deleteWall, listWalls, updateWall } from '@/lib/walls';
 import { SpectronetWall } from './SpectronetWall';
 import { WallBuilder, type CatalogItem } from './WallBuilder';
@@ -37,6 +38,7 @@ export function WallManager() {
   const { data: walls, mutate } = useSWR('walls-list', () => listWalls(), {
     revalidateOnFocus: false,
   });
+  const { mutate: globalMutate } = useSWRConfig();
   const { data: globalWall } = useSWR('walls-global', () => seismicAPI.getGlobalWall(), {
     revalidateOnFocus: false,
   });
@@ -55,6 +57,11 @@ export function WallManager() {
   const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<SaveOutcome>(null);
   const [pendingDuplicate, setPendingDuplicate] = useState<PendingDuplicate | null>(null);
+  // Qué muro está sembrado en el editor. Separa "el usuario eligió otro muro"
+  // de "llegó data nueva de la lista": una revalidación de SWR NUNCA pisa lo
+  // local. Es estado (no ref) porque además habilita el autoguardado recién
+  // cuando el editor ya tiene el layout de ESE muro.
+  const [loadedId, setLoadedId] = useState<'new' | string | null>(null);
 
   const noSession = walls === null;
 
@@ -101,18 +108,22 @@ export function WallManager() {
   // efecto solo resetea cuando el cambio de selección NO trae una copia
   // pendiente (ver el efecto siguiente, que aplica la copia una única vez).
   useEffect(() => {
+    if (loadedId === selectedId) return;
     if (selectedId === 'new') {
       setName((prev) => (pendingDuplicate ? prev : ''));
       setLayout((prev) => (pendingDuplicate ? prev : createEmptyLayout()));
+      setLoadedId('new');
       return;
     }
     const wall = walls?.find((w) => w.id === selectedId);
     if (wall) {
       setName(wall.name);
-      setLayout(wall.layout);
+      setLayout(withGroupKeys(wall.layout));
+      setLoadedId(selectedId);
     }
     // Deliberadamente sin `pendingDuplicate` en deps (ver comentario arriba).
-  }, [selectedId, walls]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, walls, loadedId]);
 
   // Aplica la copia pendiente (si hay) UNA vez que selectedId ya está en
   // 'new' y el efecto de arriba corrió (o no hizo nada por haber copia
@@ -121,15 +132,33 @@ export function WallManager() {
   useEffect(() => {
     if (selectedId !== 'new' || !pendingDuplicate) return;
     setName(pendingDuplicate.name);
-    setLayout(pendingDuplicate.layout);
+    setLayout(withGroupKeys(pendingDuplicate.layout));
     setPendingDuplicate(null);
   }, [selectedId, pendingDuplicate]);
+
+  const savedName = walls?.find((w) => w.id === selectedId)?.name ?? '';
+  const onAutosaved = useCallback(
+    (saved: Wall) => {
+      // Sin revalidar: el editor ya tiene lo último y la lista solo refleja.
+      void mutate((list) => list?.map((w) => (w.id === saved.id ? saved : w)), { revalidate: false });
+      // La cartelera del globo no revalida por foco: avisarle del cambio.
+      void globalMutate('broadcast-user-walls');
+    },
+    [mutate, globalMutate]
+  );
+  const autosave = useWallAutosave({
+    wallId: selectedId !== 'new' && loadedId === selectedId ? selectedId : null,
+    savedName,
+    layout,
+    onSaved: onAutosaved,
+  });
+  const handleLayoutChange = useCallback((next: WallLayout) => setLayout(withGroupKeys(next)), []);
 
   const handleSave = async () => {
     setSaving(true);
     setOutcome(null);
     try {
-      const payload = { name: name.trim(), layout };
+      const payload = { name: name.trim(), layout: stripGroupKeys(layout) };
       const saved = selectedId === 'new' ? await createWall(payload) : await updateWall(selectedId, payload);
       if (!saved) {
         // 401: la sesión venció mientras se editaba. No hubo persistencia —
@@ -137,6 +166,9 @@ export function WallManager() {
         setOutcome('needSession');
         return;
       }
+      // Mismo batch: el editor conserva su layout local (con sus keys) en vez
+      // de re-sembrarse con la respuesta del servidor.
+      setLoadedId(saved.id);
       setSelectedId(saved.id);
       setOutcome('saved');
       await mutate();
@@ -220,7 +252,9 @@ export function WallManager() {
         <button
           type="button"
           className="rounded bg-teal-600 px-3 py-1 text-sm text-white disabled:opacity-40"
-          disabled={noSession || saving || !name.trim()}
+          disabled={
+            noSession || saving || !name.trim() || (selectedId !== 'new' && name.trim() === savedName)
+          }
           onClick={handleSave}
         >
           {saving ? t('saving') : t('save')}
@@ -230,11 +264,29 @@ export function WallManager() {
             {t('delete')}
           </button>
         )}
+        <span data-testid="autosave-status" role="status" aria-live="polite" className="flex items-center gap-2 text-xs">
+          {autosave.status === 'saving' && <span className="text-muted-foreground">{t('saving')}</span>}
+          {autosave.status === 'saved' && <span className="text-muted-foreground">{t('saved')}</span>}
+          {autosave.status === 'needSession' && <span className="text-destructive">{t('needSession')}</span>}
+          {autosave.status === 'notFound' && <span className="text-destructive">{t('wallGone')}</span>}
+          {autosave.status === 'error' && (
+            <>
+              <span className="text-destructive">{t('autosaveError')}</span>
+              <button
+                type="button"
+                className="min-h-11 min-w-11 rounded border border-border px-2 text-xs"
+                onClick={autosave.retry}
+              >
+                {t('autosaveRetry')}
+              </button>
+            </>
+          )}
+        </span>
         {outcome === 'saved' && <span className="text-xs text-teal-500">{t('saved')}</span>}
         {outcome && outcome !== 'saved' && <span className="text-xs text-destructive">{t(outcome)}</span>}
       </div>
 
-      <WallBuilder layout={layout} onChange={setLayout} catalog={catalog} />
+      <WallBuilder layout={layout} onChange={handleLayoutChange} catalog={catalog} />
 
       <div>
         <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{t('preview')}</div>
