@@ -123,7 +123,14 @@ def _default_totp_login_attempt_limiter():
     fake_limiter.register_failure = AsyncMock(return_value=1)
     fake_limiter.reset = AsyncMock(return_value=None)
     app.state.totp_login_attempt_limiter = fake_limiter
+    # Fake aparte para /auth/login: no mezcla sus llamadas con las del 2FA.
+    password_limiter = MagicMock()
+    password_limiter.check_not_locked = AsyncMock(return_value=None)
+    password_limiter.register_failure = AsyncMock(return_value=1)
+    password_limiter.reset = AsyncMock(return_value=None)
+    app.state.password_login_attempt_limiter = password_limiter
     yield fake_limiter
+    del app.state._state["password_login_attempt_limiter"]
 
 
 def _fake_google_client(*, userinfo=None, authorize_access_token_side_effect=None):
@@ -1933,3 +1940,87 @@ def test_onboarding_complete_is_allowed_for_any_role_including_viewer(client):
     assert response.status_code == 204
     # Marca SU propio onboarding, el del `sub` de su sesión.
     fake_auth_service.complete_onboarding.assert_awaited_once_with(UUID(user_id))
+
+
+# ---------------------------------------------------------------------------
+# Rate limit de POST /auth/login (fuerza bruta de password).
+# ---------------------------------------------------------------------------
+
+from src.services.auth_service import MAX_PASSWORD_LOGIN_ATTEMPTS  # noqa: E402
+
+
+class _DictRedis:
+    """Redis mínimo en memoria: get/incr/expire/delete (el TTL no se simula)."""
+
+    def __init__(self) -> None:
+        self._store: dict[str, int] = {}
+
+    async def get(self, key: str):
+        return self._store.get(key)
+
+    async def incr(self, key: str) -> int:
+        self._store[key] = self._store.get(key, 0) + 1
+        return self._store[key]
+
+    async def expire(self, key: str, ttl: int) -> None:
+        pass
+
+    async def delete(self, key: str) -> None:
+        self._store.pop(key, None)
+
+
+def _password_login_setup() -> MagicMock:
+    fake_auth_service = _auth_service_mock()
+    fake_auth_service.get_user_by_email = AsyncMock(return_value=_fake_user_in_db(totp_enabled=False))
+    fake_auth_service.verify_password = MagicMock(side_effect=lambda pwd, _hash: pwd == "correcta")
+    fake_auth_service.create_access_token = MagicMock(return_value="fake-jwt")
+    app.state.auth_service = fake_auth_service
+    app.state.password_login_attempt_limiter = Login2FAAttemptLimiter(
+        _DictRedis(), key_prefix="password_login_attempts", max_attempts=MAX_PASSWORD_LOGIN_ATTEMPTS
+    )
+    return fake_auth_service
+
+
+def test_login_locks_after_max_failures_even_with_correct_password(client):
+    """Tras MAX_PASSWORD_LOGIN_ATTEMPTS fallos para un email, 429 aun con la
+    password correcta, y sin llegar a verificarla. El conteo ignora mayúsculas
+    y espacios del email (si no, se esquiva cambiando la capitalización)."""
+    fake_auth_service = _password_login_setup()
+
+    for i in range(MAX_PASSWORD_LOGIN_ATTEMPTS):
+        email = "Con2FA@Example.com " if i % 2 else "con2fa@example.com"
+        r = client.post("/auth/login", json={"email": email, "password": "mala"})
+        assert r.status_code == 401
+
+    calls_before = fake_auth_service.verify_password.call_count
+    blocked = client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"})
+    assert blocked.status_code == 429
+    assert blocked.json() == {"error": "too many attempts"}
+    assert "session" not in blocked.cookies
+    assert fake_auth_service.verify_password.call_count == calls_before
+
+
+def test_login_success_resets_failure_counter(client):
+    """Un login correcto antes del límite limpia el contador: los fallos
+    viejos no se suman a los de después."""
+    _password_login_setup()
+
+    for _ in range(MAX_PASSWORD_LOGIN_ATTEMPTS - 1):
+        assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "mala"}).status_code == 401
+    assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"}).status_code == 200
+    for _ in range(MAX_PASSWORD_LOGIN_ATTEMPTS - 1):
+        assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "mala"}).status_code == 401
+    assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"}).status_code == 200
+
+
+def test_login_redis_down_does_not_block_login(client):
+    """Best-effort: si Redis falla, el login sigue funcionando sin límite."""
+    _password_login_setup()
+    broken = MagicMock()
+    broken.check_not_locked = AsyncMock(side_effect=ConnectionError("redis caído"))
+    broken.register_failure = AsyncMock(side_effect=ConnectionError("redis caído"))
+    broken.reset = AsyncMock(side_effect=ConnectionError("redis caído"))
+    app.state.password_login_attempt_limiter = broken
+
+    assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "mala"}).status_code == 401
+    assert client.post("/auth/login", json={"email": "con2fa@example.com", "password": "correcta"}).status_code == 200

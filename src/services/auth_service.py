@@ -283,6 +283,12 @@ MAX_TOTP_LOGIN_ATTEMPTS = 5
 # solo, sin requerir un job de limpieza aparte.
 TOTP_LOGIN_ATTEMPT_TTL_SECONDS = PENDING_2FA_TOKEN_EXPIRE_MINUTES * 60 + 30
 
+# Fuerza bruta sobre POST /auth/login (password). Se cuenta por email
+# normalizado, exista o no la cuenta: así el 429 no sirve para enumerar.
+# Costo aceptado: quien conozca un email puede bloquearlo 15 min.
+MAX_PASSWORD_LOGIN_ATTEMPTS = 10
+PASSWORD_LOGIN_ATTEMPT_TTL_SECONDS = 15 * 60
+
 
 class Login2FAAttemptLimiter:
     """Rate-limiting de fuerza bruta sobre `POST /auth/2fa/login-verify`.
@@ -310,16 +316,26 @@ class Login2FAAttemptLimiter:
     intentos aunque compartan `sub`.
     """
 
-    def __init__(self, redis_client: Any) -> None:
+    def __init__(
+        self,
+        redis_client: Any,
+        key_prefix: str = "2fa_login_attempts",
+        max_attempts: int = MAX_TOTP_LOGIN_ATTEMPTS,
+        ttl_seconds: int = TOTP_LOGIN_ATTEMPT_TTL_SECONDS,
+    ) -> None:
         # Any a propósito: redis.asyncio no expone un tipo estable para el
         # cliente y el proyecto lo inyecta ya construido desde el lifespan.
+        # Los parámetros permiten reusar la clase para el login por password
+        # (prefijo "password_login_attempts", clave = email normalizado).
         self._redis = redis_client
+        self._key_prefix = key_prefix
+        self._max_attempts = max_attempts
+        self._ttl_seconds = ttl_seconds
 
-    @staticmethod
-    def _key(user_id: UUID) -> str:
-        return f"2fa_login_attempts:{user_id}"
+    def _key(self, subject: UUID | str) -> str:
+        return f"{self._key_prefix}:{subject}"
 
-    async def check_not_locked(self, user_id: UUID) -> None:
+    async def check_not_locked(self, user_id: UUID | str) -> None:
         """Lanza TooManyTotpAttemptsError si el contador ya alcanzó el máximo.
 
         Se llama ANTES de verificar el código — así ni siquiera un código
@@ -327,10 +343,10 @@ class Login2FAAttemptLimiter:
         el login desde POST /auth/login (Requirement pedido por el usuario)."""
         raw = await self._redis.get(self._key(user_id))
         attempts = int(raw) if raw is not None else 0
-        if attempts >= MAX_TOTP_LOGIN_ATTEMPTS:
+        if attempts >= self._max_attempts:
             raise TooManyTotpAttemptsError()
 
-    async def register_failure(self, user_id: UUID) -> int:
+    async def register_failure(self, user_id: UUID | str) -> int:
         """Incrementa el contador de intentos fallidos y (re)fija su TTL.
 
         `NX` no aplica acá a propósito: EXPIRE se refresca en cada fallo con
@@ -340,10 +356,10 @@ class Login2FAAttemptLimiter:
         tradicional."""
         key = self._key(user_id)
         attempts: int = await self._redis.incr(key)
-        await self._redis.expire(key, TOTP_LOGIN_ATTEMPT_TTL_SECONDS)
+        await self._redis.expire(key, self._ttl_seconds)
         return attempts
 
-    async def reset(self, user_id: UUID) -> None:
+    async def reset(self, user_id: UUID | str) -> None:
         """Limpia el contador — invocado en: (a) login-verify exitoso, y
         (b) un nuevo POST /auth/login para el mismo usuario (nuevo pre-auth
         token = nuevo intento de login, presupuesto de intentos limpio)."""

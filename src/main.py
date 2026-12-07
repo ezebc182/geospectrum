@@ -96,6 +96,8 @@ from src.services.auth_service import (
     InvalidTotpCodeError,
     LastSuperadminError,
     Login2FAAttemptLimiter,
+    MAX_PASSWORD_LOGIN_ATTEMPTS,
+    PASSWORD_LOGIN_ATTEMPT_TTL_SECONDS,
     TokenExpiredError,
     TooManyTotpAttemptsError,
     TotpAlreadyEnabledError,
@@ -376,6 +378,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("AuthService conectado (tabla users en TimescaleDB/Postgres)")
 
     app.state.totp_login_attempt_limiter = Login2FAAttemptLimiter(totp_login_attempt_redis)
+    app.state.password_login_attempt_limiter = Login2FAAttemptLimiter(
+        totp_login_attempt_redis,
+        key_prefix="password_login_attempts",
+        max_attempts=MAX_PASSWORD_LOGIN_ATTEMPTS,
+        ttl_seconds=PASSWORD_LOGIN_ATTEMPT_TTL_SECONDS,
+    )
 
     # Áreas de interés (AOI-1). Recibe el pool COMPARTIDO y no lo cierra —
     # igual que AuthService, el dueño del ciclo de vida es este lifespan.
@@ -1215,6 +1223,11 @@ def _get_totp_login_attempt_limiter(request: Request) -> Login2FAAttemptLimiter:
     return request.app.state.totp_login_attempt_limiter
 
 
+def _get_password_login_attempt_limiter(request: Request) -> Login2FAAttemptLimiter:
+    """DI del rate-limiter de POST /auth/login (fuerza bruta de password)."""
+    return request.app.state.password_login_attempt_limiter
+
+
 # Cookie del JWT de "pre-auth" (login de 2 pasos con 2FA — account-settings,
 # design.md Decision 1). Separada de SESSION_COOKIE_NAME ("session") a
 # propósito: un cliente que ignorara el estado "pendiente" nunca podría usar
@@ -1297,6 +1310,7 @@ async def login(
     response: Response,
     auth_service: AuthService = Depends(_get_auth_service),
     totp_limiter: Login2FAAttemptLimiter = Depends(_get_totp_login_attempt_limiter),
+    password_limiter: Login2FAAttemptLimiter = Depends(_get_password_login_attempt_limiter),
 ):
     """
     Login. Mensaje de error genérico e indistinguible entre "email no
@@ -1312,15 +1326,42 @@ async def login(
     """
     email = payload.get("email")
     password = payload.get("password")
+    # Clave del limiter: email normalizado, exista o no la cuenta (no enumera).
+    limiter_key = email.strip().lower() if isinstance(email, str) else ""
 
-    user = await auth_service.get_user_by_email(email) if email else None
+    # Se chequea ANTES de verificar la password: bloqueado, ni la correcta
+    # entra. Best-effort como en login-verify: sin Redis, sin límite.
+    try:
+        await password_limiter.check_not_locked(limiter_key)
+    except TooManyTotpAttemptsError:
+        requests_total.labels(endpoint="/auth/login", status="429").inc()
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"error": "too many attempts"},
+        )
+    except Exception:
+        logger.warning(
+            "No se pudo consultar el rate-limiter de /auth/login "
+            "(Redis no disponible?) — continuando sin límite",
+            exc_info=True,
+        )
+
+    user = await auth_service.get_user_by_email(email) if isinstance(email, str) and email else None
     password_ok = (
         auth_service.verify_password(password, user.password_hash)
-        if user is not None and password
+        if user is not None and isinstance(password, str) and password
         else False
     )
 
     if user is None or not password_ok:
+        try:
+            await password_limiter.register_failure(limiter_key)
+        except Exception:
+            logger.warning(
+                "No se pudo registrar el intento fallido de /auth/login "
+                "(Redis no disponible?)",
+                exc_info=True,
+            )
         requests_total.labels(endpoint="/auth/login", status="401").inc()
         return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -1341,6 +1382,11 @@ async def login(
     # * Antes del 2FA: si no, una cuenta desactivada con totp_enabled=true
     #   recibiría la cookie `pending_2fa_session` — una sesión parcial emitida
     #   a alguien que no tiene acceso.
+    try:
+        await password_limiter.reset(limiter_key)
+    except Exception:
+        logger.warning("No se pudo resetear el rate-limiter de /auth/login", exc_info=True)
+
     if user.deactivated_at is not None:
         requests_total.labels(endpoint="/auth/login", status="403").inc()
         return JSONResponse(
