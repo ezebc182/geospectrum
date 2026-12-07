@@ -1033,3 +1033,24 @@ describe('estado de carga del feed', () => {
     expect(screen.queryByText(es.globe.broadcast.noEvents)).toBeNull();
   });
 });
+
+// jsdom no hace layout: se afirman las clases que cada bloque DECLARA debajo
+// de md (captura del usuario 2026-12-07: título pisado por los contadores y el
+// feed tapando el globo y la analítica).
+describe('mobile (< md): sin superposiciones', () => {
+  it('la barra superior queda en flujo y en dos filas, con los contadores en la segunda', () => {
+    renderOverlay();
+    expect(screen.getByTestId('broadcast-hud')).toHaveClass('max-md:relative', 'max-md:flex-wrap');
+    expect(screen.getByTestId('broadcast-stats')).toHaveClass('max-md:order-last', 'max-md:w-full');
+  });
+
+  it('el feed es una hoja inferior a todo el ancho, no una columna sobre el globo', () => {
+    renderOverlay();
+    expect(screen.getByTestId('broadcast-feed-panel')).toHaveClass(
+      'max-md:top-auto',
+      'max-md:left-0',
+      'max-md:w-full',
+      'max-md:h-[38%]',
+    );
+  });
+});

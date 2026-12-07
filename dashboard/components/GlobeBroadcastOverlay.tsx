@@ -706,7 +706,7 @@ export function GlobeBroadcastOverlay({
       {/* Panel de analíticas: regiones más activas + actividad por hora.
           Una serie y un tono por gráfico; los valores van directos. */}
       {(panels.analytics || panels.spectrograms) && (
-      <aside className="absolute top-14 bottom-9 left-0 z-10 w-72 space-y-3 overflow-y-auto p-3">
+      <aside className="absolute top-14 bottom-9 left-0 z-10 w-72 space-y-3 overflow-y-auto p-3 max-md:hidden">
         {/* Van PRIMERO (feedback beta 2026-09-07): al final del stack quedaban
             debajo del pliegue en laptops y el scroll del aside no se ve en macOS. */}
         {/* Espectrogramas en vivo (estilo RaspberryShake): tiras que avanzan
@@ -792,7 +792,7 @@ export function GlobeBroadcastOverlay({
       {/* Feed lateral: últimos eventos, el más nuevo arriba. Los de los
           últimos minutos llevan punto pulsante — la "notificación" del HUD. */}
       {panels.feed && (
-      <aside className="absolute top-14 bottom-9 right-0 z-10 w-80 overflow-y-auto border-l border-border bg-background/85 backdrop-blur">
+      <aside data-testid="broadcast-feed-panel" className="absolute top-14 bottom-9 right-0 z-10 w-80 overflow-y-auto border-l border-border bg-background/85 backdrop-blur max-md:top-auto max-md:left-0 max-md:h-[38%] max-md:w-full max-md:border-l-0 max-md:border-t">
         {eventosState === 'loading' && (
           <div className="p-3">
             <LoadingBlock label={t('loadingEvents')} lines={6} />
@@ -851,15 +851,15 @@ export function GlobeBroadcastOverlay({
       )}
 
       {/* HUD: barra superior */}
-      <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-4 bg-background/85 backdrop-blur border-b border-border px-4 py-2">
+      <div data-testid="broadcast-hud" className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-4 bg-background/85 backdrop-blur border-b border-border px-4 py-2 max-md:relative max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1 max-md:px-3">
         <div className="flex items-center gap-2 min-w-0">
           <Radio className="h-4 w-4 text-severity-critical animate-pulse shrink-0" />
-          <span className="font-heading font-bold text-foreground whitespace-nowrap">
+          <span className="truncate font-heading font-bold text-foreground whitespace-nowrap">
             {t('title')}
           </span>
         </div>
 
-        <div className="flex items-center gap-6 font-data text-sm">
+        <div data-testid="broadcast-stats" className="flex items-center gap-6 font-data text-sm max-md:order-last max-md:w-full max-md:justify-around max-md:gap-2">
           <div className="text-center">
             <div className="text-[10px] uppercase text-muted-foreground font-sans">
               {t('last24h')}
@@ -886,7 +886,7 @@ export function GlobeBroadcastOverlay({
           </div>
         </div>
 
-        <div className="relative flex items-center gap-3">
+        <div className="relative flex shrink-0 items-center gap-3 max-md:gap-1">
           {/* Con el stream vivo el countdown no significa nada: los eventos
               llegan empujados, no en la próxima tanda. Se reemplaza por el
               indicador, que es lo que pide el spec (§5). Cuando el WS está
@@ -902,7 +902,7 @@ export function GlobeBroadcastOverlay({
             onClick={openBillboard}
             aria-label={t('billboardMode')}
             title={t('billboardMode')}
-            className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
           >
             <LayoutGrid className="h-4 w-4" />
           </button>
@@ -910,7 +910,7 @@ export function GlobeBroadcastOverlay({
             onClick={() => setShowConfig((v) => !v)}
             aria-label={t('configurePanels')}
             title={t('configurePanels')}
-            className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
+            className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
           >
             <Settings2 className="h-4 w-4" />
           </button>
@@ -919,7 +919,7 @@ export function GlobeBroadcastOverlay({
             onClick={onClose}
             aria-label={fullscreen ? t('exitFullscreen') : t('enterFullscreen')}
             title={fullscreen ? t('exitFullscreen') : t('enterFullscreen')}
-            className="rounded-lg p-1.5 transition-colors hover:bg-muted/60"
+            className="rounded-lg p-1.5 transition-colors hover:bg-muted/60 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
           >
             {fullscreen ? (
               <Minimize2 className="h-4 w-4" aria-hidden="true" />
@@ -942,7 +942,9 @@ export function GlobeBroadcastOverlay({
               ).map(([key, label]) => (
                 <label
                   key={key}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-popover-foreground hover:bg-accent"
+                  className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-popover-foreground hover:bg-accent ${
+                    key === 'analytics' || key === 'spectrograms' ? 'max-md:hidden' : ''
+                  }`}
                 >
                   <input
                     type="checkbox"
