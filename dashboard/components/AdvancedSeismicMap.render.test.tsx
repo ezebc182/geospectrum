@@ -5,13 +5,13 @@
  * inerte (jsdom no tiene SVG ni canvas 2D) y spies sobre el prototype.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import L from 'leaflet';
 
 import es from '@/messages/es.json';
 import { formats } from '@/i18n/request';
-import { AdvancedSeismicMap } from './AdvancedSeismicMap';
+import { AdvancedSeismicMap, BASE_LAYER_STORAGE_KEY } from './AdvancedSeismicMap';
 import type { SeismicEvent } from '@/lib/types';
 
 const bound: { html: string; options: L.PopupOptions | undefined }[] = [];
@@ -122,5 +122,27 @@ describe('AdvancedSeismicMap — render de eventos', () => {
       expect(options?.autoPanPaddingTopLeft).toEqual([16, 72]);
       expect(options?.autoPanPaddingBottomRight).toEqual([16, 72]);
     }
+  });
+});
+
+describe('capa base: la elección persiste', () => {
+  it('elegir una capa la guarda y al volver a montar el mapa sigue elegida', async () => {
+    localStorage.removeItem(BASE_LAYER_STORAGE_KEY);
+    const { container } = renderMap([]);
+    await waitFor(() => expect(container.querySelector('.leaflet-container')).not.toBeNull());
+    fireEvent.click(screen.getByTitle(es.map.layersButton));
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
+    const target = radios.find((r) => !r.checked)!;
+    fireEvent.click(target);
+    expect(localStorage.getItem(BASE_LAYER_STORAGE_KEY)).not.toBeNull();
+    const chosenIndex = radios.indexOf(target);
+
+    cleanup();
+    renderMap([]);
+    fireEvent.click(screen.getByTitle(es.map.layersButton));
+    await waitFor(() =>
+      expect((screen.getAllByRole('radio') as HTMLInputElement[])[chosenIndex].checked).toBe(true),
+    );
+    localStorage.removeItem(BASE_LAYER_STORAGE_KEY);
   });
 });

@@ -44,6 +44,27 @@ const POPUP_OPTIONS: PopupOptions = {
   autoPanPaddingBottomRight: [16, 72],
 };
 
+export const BASE_LAYER_STORAGE_KEY = 'geospectrum:map-base-layer';
+
+function readStoredBaseLayer(): keyof typeof BASE_LAYERS | null {
+  try {
+    const value = localStorage.getItem(BASE_LAYER_STORAGE_KEY);
+    return value && Object.prototype.hasOwnProperty.call(BASE_LAYERS, value)
+      ? (value as keyof typeof BASE_LAYERS)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Zoom mínimo con el que el mundo (256·2^z px de alto en Web Mercator) cubre
+ *  el alto del contenedor. Horizontalmente los tiles se repiten, así que el
+ *  alto es lo único que puede dejar franjas vacías. */
+export function fillMinZoom(containerHeight: number): number {
+  if (!(containerHeight > 0)) return 0;
+  return Math.max(0, Math.ceil(Math.log2(containerHeight / 256) * 4) / 4);
+}
+
 interface AdvancedSeismicMapProps {
   eventos: SeismicEvent[];
   className?: string;
@@ -125,6 +146,21 @@ export function AdvancedSeismicMap({
   const eventMarkersRef = useRef<Map<string, any>>(new Map());
 
   const [currentLayer, setCurrentLayer] = useState<keyof typeof BASE_LAYERS>(defaultLayer);
+  // La capa elegida (ej. escala de grises) persiste entre visitas. Se lee por
+  // efecto, no en el useState inicial: localStorage en el render rompe la
+  // hidratación.
+  useEffect(() => {
+    const stored = readStoredBaseLayer();
+    if (stored) setCurrentLayer(stored);
+  }, []);
+  const chooseLayer = (key: keyof typeof BASE_LAYERS) => {
+    setCurrentLayer(key);
+    try {
+      localStorage.setItem(BASE_LAYER_STORAGE_KEY, key);
+    } catch {
+      // Modo privado / cuota llena: la elección vale sólo para esta visita.
+    }
+  };
   const [showLayerControl, setShowLayerControl] = useState(false);
   // Categorías de magnitud ocultas por click en la leyenda. Vacío por defecto:
   // todo visible, igual que antes de que la leyenda fuera interactiva.
@@ -201,6 +237,7 @@ export function AdvancedSeismicMap({
 
     const observer = new ResizeObserver(() => {
       mapInstance.invalidateSize();
+      mapInstance.setMinZoom(fillMinZoom(mapRef.current?.clientHeight ?? 0));
     });
     observer.observe(mapRef.current);
 
@@ -232,7 +269,14 @@ export function AdvancedSeismicMap({
         // apenas llega, y también cuando el usuario cambia de área.
         // Canvas: un solo <canvas> en vez de un <path> SVG por marcador/tramo
         // de placa (medido: 2161 → 25 nodos DOM y zoom ~40% más barato).
-        const map = L.map(container, { preferCanvas: true });
+        // zoomSnap 0.25: con el default (1) fitBounds redondea hacia ABAJO y
+        // el área queda chica dentro del contenedor. minZoom de relleno: el
+        // planeta nunca es más bajo que el mapa (sin franjas grises).
+        const map = L.map(container, {
+          preferCanvas: true,
+          zoomSnap: 0.25,
+          minZoom: fillMinZoom(container.clientHeight),
+        });
         const initial = areaViewBounds(areaGeometryRef.current, regionRef.current);
         if (initial) {
           map.fitBounds(initial);
@@ -416,6 +460,9 @@ export function AdvancedSeismicMap({
   useEffect(() => {
     if (leafletMapRef.current && typeof window !== 'undefined') {
       import('leaflet').then((L) => {
+        // El mapa pudo desmontarse mientras resolvía el import (navegar
+        // rápido a otra página): sin esto, TypeError sobre null.
+        if (!leafletMapRef.current) return;
         // Remover marcadores de eventos previos. Se identifican por la marca
         // explícita, no por color: el criterio anterior ("todo lo que no sea
         // negro es evento") borraba las ciudades apenas cambiara su paleta.
@@ -717,7 +764,7 @@ export function AdvancedSeismicMap({
                       type="radio"
                       name="baseLayer"
                       checked={currentLayer === key}
-                      onChange={() => setCurrentLayer(key)}
+                      onChange={() => chooseLayer(key)}
                       className="h-4 w-4"
                     />
                     <span className="text-sm text-gray-900 dark:text-white">{t(`baseLayers.${key}`)}</span>
