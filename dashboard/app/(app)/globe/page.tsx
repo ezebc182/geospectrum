@@ -26,6 +26,19 @@ import { GlobeBroadcastOverlay } from '@/components/GlobeBroadcastOverlay';
  *  `app/(app)/layout.tsx`: navbar ~56 px + py-8 (32 px arriba y abajo). */
 const EMBEDDED_CHROME_PX = 120;
 
+/** Alto que el layout le come al globo: lo que hay arriba de <main> más su
+ *  padding vertical. Se mide en vez de fijarlo porque en mobile el header es
+ *  más alto (notch) y `pb-tabbar` reserva la barra inferior: con los 120 px
+ *  fijos el globo quedaba debajo de la barra de pestañas. */
+function embeddedChromePx(): number {
+  const main = document.querySelector('main');
+  if (!main) return EMBEDDED_CHROME_PX;
+  const cs = getComputedStyle(main);
+  const top = main.getBoundingClientRect().top + window.scrollY;
+  const chrome = top + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  return Number.isFinite(chrome) && chrome > 0 ? chrome : EMBEDDED_CHROME_PX;
+}
+
 // three.js accede a `window` al importarse: con SSR el build revienta. El
 // esqueleto de carga evita que el layout salte cuando aparece el canvas.
 /**
@@ -69,7 +82,7 @@ function GlobeView() {
   // el chrome del layout (navbar + padding del <main>) del viewport.
   const [embeddedHeight, setEmbeddedHeight] = useState<number | null>(null);
   useEffect(() => {
-    const update = () => setEmbeddedHeight(Math.max(420, window.innerHeight - EMBEDDED_CHROME_PX));
+    const update = () => setEmbeddedHeight(Math.max(320, window.innerHeight - embeddedChromePx()));
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
