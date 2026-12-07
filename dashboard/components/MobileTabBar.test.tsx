@@ -4,7 +4,7 @@
  * la MISMA referencia siempre (lección del repo: un mock inestable cuelga).
  */
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +23,8 @@ const { authState, navState, mobileState } = vi.hoisted(() => ({
   mobileState: { value: false },
 }));
 
-const routerStub = { refresh: () => {}, push: () => {} };
+const routerStub = { refresh: () => {}, push: vi.fn() };
+const logoutMock = vi.fn(() => Promise.resolve());
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navState.pathname,
@@ -31,7 +32,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@/hooks/use-auth', () => ({
-  useAuth: () => authState,
+  useAuth: () => ({ ...authState, logout: logoutMock }),
 }));
 
 vi.mock('@/hooks/use-mobile', () => ({
@@ -182,5 +183,17 @@ describe('MobileTabBar — hoja "Más"', () => {
     expect(
       screen.getAllByRole('dialog').some((d) => d.textContent?.includes(es.feedback.widget.title)),
     ).toBe(true);
+  });
+});
+
+describe('MobileTabBar — cuenta en "Más" (el UserMenu del header no existe < md)', () => {
+  it('muestra el usuario, el cambio de tema y cerrar sesión', async () => {
+    renderBar();
+    openMore();
+    expect(screen.getByTestId('more-user')).toHaveTextContent('yo@example.com');
+    expect(screen.getByRole('button', { name: N.userMenu.darkMode })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: N.userMenu.logout }));
+    await waitFor(() => expect(routerStub.push).toHaveBeenCalledWith('/login'));
+    expect(logoutMock).toHaveBeenCalledTimes(1);
   });
 });

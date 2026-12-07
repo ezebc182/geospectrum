@@ -29,7 +29,7 @@ function initialsFromEmail(email: string): string {
 
 /** Avatar circular: foto real de Google si existe, si no un círculo con
  * las iniciales del email (fallback para usuarios de password). */
-function UserAvatar({ user, className }: { user: UserPublic; className?: string }) {
+export function UserAvatar({ user, className }: { user: UserPublic; className?: string }) {
   if (user.avatar_url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- avatar remoto

@@ -93,7 +93,7 @@ describe('NotificationBell — leídas', () => {
     arrange();
     renderBell();
     const trigger = await screen.findByLabelText('Alertas sin leer: 2');
-    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
 
     const [firstMark] = await screen.findAllByLabelText('Marcar como leída');
     fireEvent.click(firstMark);
@@ -108,7 +108,7 @@ describe('NotificationBell — leídas', () => {
     arrange();
     renderBell();
     const trigger = await screen.findByLabelText('Alertas sin leer: 2');
-    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
 
     fireEvent.click(await screen.findByText('Marcar todas'));
 
@@ -128,7 +128,7 @@ describe('NotificationBell — leídas', () => {
     arrange();
     renderBell();
     const trigger = await screen.findByLabelText('Alertas sin leer: 1');
-    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
 
     // La leída no desaparece: el backend la sigue reportando activa.
     const row = (await screen.findByText(SWARM.descripcion)).closest('[data-read]');
@@ -146,7 +146,7 @@ describe('NotificationBell — leídas', () => {
       eventos: [evento('emsc_a', 4), evento('emsc_b', 5.5)],
     } as never);
     renderBell();
-    fireEvent.keyDown(await screen.findByLabelText('Alertas sin leer: 1'), { key: 'Enter' });
+    fireEvent.click(await screen.findByLabelText('Alertas sin leer: 1'));
     fireEvent.click(await screen.findByRole('button', { name: /3 eventos M>=3/ }));
 
     expect(await screen.findByText('Sismo emsc_b')).toBeTruthy();
@@ -158,7 +158,7 @@ describe('NotificationBell — leídas', () => {
   it('una alerta cuyos sismos no vienen en el reporte no se puede abrir', async () => {
     arrange([FELT]);
     renderBell();
-    fireEvent.keyDown(await screen.findByLabelText('Alertas sin leer: 1'), { key: 'Enter' });
+    fireEvent.click(await screen.findByLabelText('Alertas sin leer: 1'));
     const row = await screen.findByRole('button', { name: /Evento sentido cerca de Lima/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
   });
@@ -170,5 +170,14 @@ describe('NotificationBell — target táctil (F1 de app-mobile-first)', () => {
     renderBell();
     const trigger = await waitFor(() => screen.getByLabelText('Alertas sin leer: 0'));
     expect(trigger).toHaveClass('pointer-coarse:size-11', 'inline-flex', 'items-center', 'justify-center');
+  });
+});
+
+describe('NotificationBell — panel lateral', () => {
+  it('la campana abre un panel lateral derecho, no un menú flotante', async () => {
+    renderBell();
+    fireEvent.click(await screen.findByLabelText(/Alertas sin leer/));
+    const panel = await screen.findByRole('dialog');
+    expect(panel).toHaveAttribute('data-side', 'right');
   });
 });

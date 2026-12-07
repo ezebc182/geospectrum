@@ -55,7 +55,10 @@ export default function AppShellLayout({
               <LocaleSwitcher />
             </div>
             <NotificationBell />
-            <UserMenu />
+            {/* En mobile sus opciones viven en "Más" (barra inferior). */}
+            <div className="max-md:hidden">
+              <UserMenu />
+            </div>
           </div>
         </header>
         {/* Pedido de colaboración, descartable. Debajo del header para que no
