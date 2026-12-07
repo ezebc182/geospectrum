@@ -429,7 +429,22 @@
         "deleted": "Muro eliminado.",
         "autosaveError": "No se guardó",
         "autosaveRetry": "Reintentar",
-        "wallGone": "Este muro ya no existe"
+        "wallGone": "Este muro ya no existe",
+        "dragHandle": "Arrastrar {name}",
+        "moveTo": "Mover a…",
+        "moveGroupTo": "Mover grupo a…",
+        "moreActions": "Más acciones",
+        "dropHere": "Suelte acá",
+        "groupTarget": "Columna {number} · {title}",
+        "dndHint": "Arrastre los grupos y canales desde el asa para reordenarlos o moverlos de columna. También puede usar «Mover a…».",
+        "dndHintDismiss": "Entendido",
+        "dndStart": "Tomó {name}.",
+        "dndOver": "{name} está sobre {target}.",
+        "dndOverNone": "{name} no está sobre ningún destino.",
+        "dndEnd": "{name} quedó en {target}.",
+        "dndEndNone": "{name} se soltó fuera de un destino y quedó donde estaba.",
+        "dndCancel": "Se canceló el arrastre. {name} quedó donde estaba.",
+        "dndInstructions": "Para tomar un grupo o canal, presione Espacio o Enter sobre el asa. Muévalo con las flechas, suéltelo con Espacio o Enter, o cancele con Escape."
       }
     }
   },

@@ -1,30 +1,69 @@
 'use client';
 
 /**
- * Armador manual de muros (spec §2, v1 sin drag & drop): catálogo con
- * búsqueda a la izquierda, estructura de columnas/grupos a la derecha,
- * reordenar con flechas. Componente controlado: el layout vive en el padre
- * (que también renderiza la preview); acá solo hay selección de grupo
- * activo y texto de búsqueda.
+ * Armador manual de muros: catálogo con búsqueda, estructura de columnas/
+ * grupos/canales y drag & drop (dnd-kit) entre columnas y grupos. Componente
+ * controlado: el layout vive en el padre (que también renderiza la preview);
+ * acá solo hay selección de grupo activo, texto de búsqueda, la pista de
+ * primer uso y el estado efímero del arrastre.
+ *
+ * Toda forma de mover (asa con mouse/táctil/teclado, "Mover a…", Subir/Bajar)
+ * pasa por las funciones puras de `lib/wall-editor.ts`; la decisión del drop
+ * es `resolveWallDrop`, la misma que decide qué destinos se resaltan.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ArrowRightLeft, Check, GripVertical, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { WallChannel, WallLayout } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import {
   addChannel,
   addColumn,
   addGroup,
+  applyWallMove,
   hasChannel,
   MAX_WALL_TEXT_LEN,
   moveChannel,
+  moveChannelTo,
   moveGroup,
+  moveGroupTo,
   removeChannel,
   removeColumn,
   removeGroup,
   renameGroup,
+  resolveWallDrop,
   toggleMetrics,
+  type WallDragData,
 } from '@/lib/wall-editor';
 
 /**
@@ -43,11 +82,83 @@ interface WallBuilderProps {
   catalog: CatalogItem[];
 }
 
+/** Flag de la pista de primer uso (por navegador). */
+export const DND_HINT_KEY = 'wall-builder:dnd-hint-dismissed';
+
+/** Botón táctil: 44 px por defecto (mobile-first), más chico solo con puntero fino. */
+const TAP = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md [@media(pointer:fine)]:min-h-8 [@media(pointer:fine)]:min-w-8';
+/** El asa queda 44 px SIEMPRE y `touch-none` solo acá: el resto de la fila conserva el scroll. */
+const HANDLE =
+  'inline-flex min-h-11 min-w-11 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:cursor-grabbing';
+const DROP_ZONE =
+  'flex min-h-16 items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/30 text-xs text-muted-foreground';
+
+/** Clases de un contenedor destino durante un arrastre: compatible ⇒ punteado tenue; bajo el puntero ⇒ más fuerte. */
+function targetClasses(compatible: boolean, isOver: boolean) {
+  if (!compatible) return undefined;
+  return isOver
+    ? 'outline-dashed outline-2 outline-offset-2 outline-primary bg-primary/10'
+    : 'outline-dashed outline-2 outline-offset-2 outline-primary/40 bg-primary/5';
+}
+
+/** `true` si soltar el `active` sobre ese contenedor produce un movimiento: misma regla que el drop. */
+function accepts(active: { data: { current?: unknown } } | null, data: WallDragData) {
+  return active !== null && resolveWallDrop({ active, over: { data: { current: data } } }) !== null;
+}
+
+/** prefers-reduced-motion (patrón LandingHero); jsdom no trae matchMedia. */
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!media) return;
+    const update = () => setReduced(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  return reduced;
+}
+
+/** Id dnd-kit del grupo: la `key` efímera (WallManager la asigna); sin ella, la posición. */
+function groupId(key: string | undefined, ci: number, gi: number) {
+  return `grp:${key ?? `${ci}-${gi}`}`;
+}
+
 export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
   const t = useTranslations('charts.spectrogramsPage.wall');
   const [search, setSearch] = useState('');
   // Grupo activo: destino de "Agregar" desde el catálogo
   const [active, setActive] = useState<{ col: number; group: number }>({ col: 0, group: 0 });
+  const [dragging, setDragging] = useState<WallDragData | null>(null);
+  const [hintVisible, setHintVisible] = useState(false);
+  const reducedMotion = useReducedMotion();
+
+  // Se lee en un efecto (no en el render) para no romper la hidratación; Safari
+  // privado/cuota tiran ⇒ se muestra igual.
+  useEffect(() => {
+    try {
+      setHintVisible(localStorage.getItem(DND_HINT_KEY) !== '1');
+    } catch {
+      setHintVisible(true);
+    }
+  }, []);
+
+  const dismissHint = () => {
+    setHintVisible(false);
+    try {
+      localStorage.setItem(DND_HINT_KEY, '1');
+    } catch {
+      // sin storage: se oculta solo en esta sesión
+    }
+  };
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // Long-press en el asa: no compite con el scroll del carrusel ni de la columna.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -64,7 +175,76 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
 
   const activeGroupExists = Boolean(layout.columns[active.col]?.groups[active.group]);
 
+  /** Nombre legible de un nodo dnd-kit para los anuncios y el overlay. */
+  const nameOf = (raw: unknown): string => {
+    const d = raw as WallDragData | undefined;
+    if (!d) return '';
+    if (d.type === 'column') return t('column', { number: d.col + 1 });
+    const group = layout.columns[d.col]?.groups[d.group];
+    if (d.type === 'channel') return group?.channels[d.index]?.label ?? '';
+    return group?.title ?? '';
+  };
+  /** Destino legible: "Columna N" o "Columna N · TÍTULO". */
+  const targetOf = (raw: unknown): string => {
+    const d = raw as WallDragData | undefined;
+    if (!d) return '';
+    if (d.type === 'column') return t('column', { number: d.col + 1 });
+    return t('groupTarget', { number: d.col + 1, title: layout.columns[d.col]?.groups[d.group]?.title ?? '' });
+  };
+
+  const announcements: Announcements = {
+    onDragStart: ({ active: a }) => t('dndStart', { name: nameOf(a.data.current) }),
+    onDragOver: ({ active: a, over }) =>
+      over
+        ? t('dndOver', { name: nameOf(a.data.current), target: targetOf(over.data.current) })
+        : t('dndOverNone', { name: nameOf(a.data.current) }),
+    onDragEnd: ({ active: a, over }) =>
+      over
+        ? t('dndEnd', { name: nameOf(a.data.current), target: targetOf(over.data.current) })
+        : t('dndEndNone', { name: nameOf(a.data.current) }),
+    onDragCancel: ({ active: a }) => t('dndCancel', { name: nameOf(a.data.current) }),
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setDragging((event.active.data.current as WallDragData | undefined) ?? null);
+  };
+  const handleDragEnd = (event: DragEndEvent) => {
+    setDragging(null);
+    const move = resolveWallDrop(event);
+    if (!move) return;
+    const next = applyWallMove(layout, move);
+    // no-op (mismo lugar) ⇒ misma referencia ⇒ no se dispara autoguardado
+    if (next !== layout) onChange(next);
+  };
+
+  /** Destinos de "Mover a…" de un canal: todos los grupos de todas las columnas. */
+  const groupTargets = layout.columns.flatMap((column, ci) =>
+    column.groups.map((group, gi) => ({ col: ci, group: gi, label: t('groupTarget', { number: ci + 1, title: group.title }) }))
+  );
+
   return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => setDragging(null)}
+      accessibility={{ announcements, screenReaderInstructions: { draggable: t('dndInstructions') } }}
+    >
+    <div className="space-y-3">
+      {hintVisible && (
+        <div className="flex items-center gap-3 rounded-md border border-border bg-muted/50 p-3 text-sm">
+          <GripVertical aria-hidden className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <p className="flex-1">{t('dndHint')}</p>
+          <button
+            type="button"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted"
+            onClick={dismissHint}
+          >
+            {t('dndHintDismiss')}
+          </button>
+        </div>
+      )}
     <div className="flex gap-4">
       {/* Catálogo */}
       <div className="w-64 shrink-0 rounded-md border border-border p-2">
@@ -122,111 +302,125 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
       </div>
 
       {/* Estructura del muro */}
-      <div className="flex flex-1 gap-3 overflow-x-auto">
+      <div className="flex flex-1 gap-4 overflow-x-auto pb-2 md:gap-6">
         {layout.columns.map((column, ci) => (
-          <div key={ci} className="w-64 shrink-0 rounded-md border border-border p-2">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-muted-foreground">
-                {t('column', { number: ci + 1 })}
-              </span>
+          <BuilderColumn
+            key={ci}
+            col={ci}
+            title={t('column', { number: ci + 1 })}
+            count={t('channelsCount', { count: column.groups.reduce((n, g) => n + g.channels.length, 0) })}
+            removeLabel={t('removeColumn')}
+            onRemove={() => onChange(removeColumn(layout, ci))}
+            emptyLabel={column.groups.length === 0 ? t('dropHere') : null}
+            groupIds={column.groups.map((g, gi) => groupId(g.key, ci, gi))}
+            footer={
               <button
                 type="button"
-                aria-label={t('removeColumn')}
-                className="text-muted-foreground hover:text-destructive"
-                onClick={() => onChange(removeColumn(layout, ci))}
+                className="flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-dashed border-border text-xs text-muted-foreground hover:bg-muted"
+                onClick={() => onChange(addGroup(layout, ci, t('newGroupTitle')))}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" /> {t('addGroup')}
               </button>
-            </div>
+            }
+          >
             {column.groups.map((group, gi) => {
               const isActive = active.col === ci && active.group === gi;
               const selectThisGroup = () => setActive({ col: ci, group: gi });
               return (
-                <div
-                  key={gi}
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={isActive}
-                  aria-label={t('selectGroup')}
-                  className={`mb-2 rounded border p-1.5 ${isActive ? 'border-teal-500' : 'border-border'}`}
-                  onClick={selectThisGroup}
-                  onKeyDown={(e) => {
-                    // Solo el contenedor mismo activa el grupo con teclado — un
-                    // Enter/Espacio dentro del input de título o de los botones
-                    // internos NO debe re-disparar la selección (evita el mismo
-                    // problema de bubbling que el click).
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      selectThisGroup();
-                    }
-                  }}
-                >
-                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                <SortableGroup
+                  key={groupId(group.key, ci, gi)}
+                  id={groupId(group.key, ci, gi)}
+                  bodyId={`body:${group.key ?? `${ci}-${gi}`}`}
+                  col={ci}
+                  group={gi}
+                  reducedMotion={reducedMotion}
+                  isActive={isActive}
+                  selectLabel={t('selectGroup')}
+                  onSelect={selectThisGroup}
+                  handleLabel={t('dragHandle', { name: group.title })}
+                  emptyLabel={group.channels.length === 0 ? t('dropHere') : null}
+                  channelIds={group.channels.map((ch) => `ch:${ch.channel}`)}
+                  title={
                     <input
                       aria-label={t('groupTitleLabel')}
-                      className="w-full bg-transparent font-mono text-xs font-bold uppercase"
+                      className="min-w-0 flex-1 bg-transparent font-mono text-xs font-bold uppercase"
                       value={group.title}
                       maxLength={MAX_WALL_TEXT_LEN}
                       onChange={(e) => onChange(renameGroup(layout, ci, gi, e.target.value))}
                     />
-                    <button type="button" aria-label={t('moveUp')} onClick={() => onChange(moveGroup(layout, ci, gi, -1))}>
-                      <ArrowUp className="h-3 w-3" />
-                    </button>
-                    <button type="button" aria-label={t('moveDown')} onClick={() => onChange(moveGroup(layout, ci, gi, 1))}>
-                      <ArrowDown className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t('removeGroup')}
-                      onClick={() => onChange(removeGroup(layout, ci, gi))}
+                  }
+                  actions={
+                    <MoreActions
+                      label={t('moreActions')}
+                      items={[
+                        { label: t('moveUp'), onSelect: () => onChange(moveGroup(layout, ci, gi, -1)) },
+                        { label: t('moveDown'), onSelect: () => onChange(moveGroup(layout, ci, gi, 1)) },
+                        { label: t('removeGroup'), destructive: true, onSelect: () => onChange(removeGroup(layout, ci, gi)) },
+                      ]}
+                    />
+                  }
+                  footer={
+                    <MoveToMenu
+                      label={t('moveGroupTo')}
+                      withText
+                      targets={layout.columns.map((_, c) => ({ key: String(c), label: t('column', { number: c + 1 }), current: c === ci }))}
+                      onPick={(c) => {
+                        const to = Number(c);
+                        onChange(moveGroupTo(layout, { col: ci, group: gi }, { col: to, index: layout.columns[to].groups.length }));
+                      }}
+                    />
+                  }
+                >
+                  {group.channels.map((ch, chi) => (
+                    <SortableChannel
+                      key={ch.channel}
+                      id={`ch:${ch.channel}`}
+                      col={ci}
+                      group={gi}
+                      index={chi}
+                      reducedMotion={reducedMotion}
+                      handleLabel={t('dragHandle', { name: ch.label })}
                     >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                  {group.channels.length === 0 && (
-                    <div className="py-1 text-[11px] text-muted-foreground">{t('emptyGroup')}</div>
-                  )}
-                  <ul onClick={(e) => e.stopPropagation()}>
-                    {group.channels.map((ch, chi) => (
-                      <li
-                        key={ch.channel}
-                        data-testid="builder-channel-row"
-                        className="flex items-center justify-between gap-1 py-0.5 text-xs"
-                      >
-                        <span className="truncate" title={ch.channel}>{ch.label}</span>
-                        <span className="flex shrink-0 items-center gap-0.5">
-                          <button type="button" aria-label={t('moveUp')} onClick={() => onChange(moveChannel(layout, ci, gi, chi, -1))}>
-                            <ArrowUp className="h-3 w-3" />
-                          </button>
-                          <button type="button" aria-label={t('moveDown')} onClick={() => onChange(moveChannel(layout, ci, gi, chi, 1))}>
-                            <ArrowDown className="h-3 w-3" />
-                          </button>
-                          <button type="button" aria-label={t('remove')} onClick={() => onChange(removeChannel(layout, ci, gi, chi))}>
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                      <span className="min-w-0 flex-1 truncate" title={ch.channel}>{ch.label}</span>
+                      <MoveToMenu
+                        label={t('moveTo')}
+                        targets={groupTargets.map((g) => ({
+                          key: `${g.col}:${g.group}`,
+                          label: g.label,
+                          current: g.col === ci && g.group === gi,
+                        }))}
+                        onPick={(key) => {
+                          const [c, g] = key.split(':').map(Number);
+                          onChange(
+                            moveChannelTo(
+                              layout,
+                              { col: ci, group: gi, index: chi },
+                              { col: c, group: g, index: layout.columns[c].groups[g].channels.length }
+                            )
+                          );
+                        }}
+                      />
+                      <MoreActions
+                        label={t('moreActions')}
+                        items={[
+                          { label: t('moveUp'), onSelect: () => onChange(moveChannel(layout, ci, gi, chi, -1)) },
+                          { label: t('moveDown'), onSelect: () => onChange(moveChannel(layout, ci, gi, chi, 1)) },
+                          { label: t('remove'), destructive: true, onSelect: () => onChange(removeChannel(layout, ci, gi, chi)) },
+                        ]}
+                      />
+                    </SortableChannel>
+                  ))}
+                </SortableGroup>
               );
             })}
-            <button
-              type="button"
-              className="flex w-full items-center justify-center gap-1 rounded border border-dashed border-border py-1 text-xs text-muted-foreground"
-              onClick={() => onChange(addGroup(layout, ci, t('newGroupTitle')))}
-            >
-              <Plus className="h-3 w-3" /> {t('addGroup')}
-            </button>
-          </div>
+          </BuilderColumn>
         ))}
         <button
           type="button"
-          className="h-10 shrink-0 rounded border border-dashed border-border px-3 text-xs text-muted-foreground"
+          className="min-h-11 shrink-0 self-start rounded-md border border-dashed border-border px-3 text-xs text-muted-foreground hover:bg-muted"
           onClick={() => onChange(addColumn(layout))}
         >
-          <span className="flex items-center gap-1"><Plus className="h-3 w-3" /> {t('addColumn')}</span>
+          <span className="flex items-center gap-1"><Plus className="h-3.5 w-3.5" /> {t('addColumn')}</span>
         </button>
       </div>
 
@@ -235,5 +429,295 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
         {t('showMetrics')}
       </label>
     </div>
+    </div>
+      {/* La vista arrastrada es un chip de texto: nunca se monta un espectrograma en vivo durante el arrastre. */}
+      <DragOverlay dropAnimation={reducedMotion ? null : undefined}>
+        {dragging && (
+          <div className="flex min-h-11 items-center gap-2 rounded-md bg-background px-3 py-2 text-sm font-medium shadow-lg ring-1 ring-border motion-safe:rotate-[0.5deg] motion-safe:scale-[1.03]">
+            <GripVertical aria-hidden className="h-4 w-4 text-muted-foreground" />
+            <span className="truncate">{nameOf(dragging)}</span>
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+
+/** Columna: destino de grupos (`col:<ci>`) con su lista ordenable. */
+function BuilderColumn({
+  col,
+  title,
+  count,
+  removeLabel,
+  onRemove,
+  emptyLabel,
+  groupIds,
+  footer,
+  children,
+}: {
+  col: number;
+  title: string;
+  count: string;
+  removeLabel: string;
+  onRemove: () => void;
+  emptyLabel: string | null;
+  groupIds: string[];
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const data: WallDragData = { type: 'column', col };
+  const { setNodeRef, isOver, active } = useDroppable({ id: `col:${col}`, data });
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={title}
+      className={cn('w-64 shrink-0 space-y-4 rounded-lg border border-border p-3', targetClasses(accepts(active, data), isOver))}
+    >
+      <header className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-xs font-semibold uppercase text-muted-foreground">{title}</h3>
+          <p className="text-[11px] text-muted-foreground">{count}</p>
+        </div>
+        <button type="button" aria-label={removeLabel} className={cn(TAP, 'text-muted-foreground hover:bg-muted')} onClick={onRemove}>
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </header>
+      <SortableContext items={groupIds} strategy={verticalListSortingStrategy}>
+        {children}
+      </SortableContext>
+      {emptyLabel && <div className={DROP_ZONE}>{emptyLabel}</div>}
+      {footer}
+    </section>
+  );
+}
+
+/** Línea de inserción: marca dónde cae el elemento (posición final = índice del `over`). */
+function InsertionLine() {
+  return <div aria-hidden className="absolute -top-1.5 left-0 right-0 h-0.5 rounded-full bg-primary" />;
+}
+
+function SortableGroup({
+  id,
+  bodyId,
+  col,
+  group,
+  reducedMotion,
+  isActive,
+  selectLabel,
+  onSelect,
+  handleLabel,
+  emptyLabel,
+  channelIds,
+  title,
+  actions,
+  footer,
+  children,
+}: {
+  id: string;
+  bodyId: string;
+  col: number;
+  group: number;
+  reducedMotion: boolean;
+  isActive: boolean;
+  selectLabel: string;
+  onSelect: () => void;
+  handleLabel: string;
+  emptyLabel: string | null;
+  channelIds: string[];
+  title: ReactNode;
+  actions: ReactNode;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } =
+    useSortable({ id, data: { type: 'group', col, group }, transition: reducedMotion ? null : undefined });
+  const bodyData: WallDragData = { type: 'groupBody', col, group };
+  const body = useDroppable({ id: bodyId, data: bodyData });
+  const draggingGroup = (active?.data.current as WallDragData | undefined)?.type === 'group';
+  const draggingChannel = (active?.data.current as WallDragData | undefined)?.type === 'channel';
+  const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      data-testid="builder-group"
+      role="button"
+      tabIndex={0}
+      aria-pressed={isActive}
+      aria-label={selectLabel}
+      className={cn(
+        'relative space-y-2 rounded-lg border bg-card p-3',
+        isActive ? 'border-primary' : 'border-border',
+        isDragging && 'border-dashed opacity-40'
+      )}
+      onClick={onSelect}
+      onKeyDown={(e) => {
+        // Solo el contenedor mismo activa el grupo con teclado — un
+        // Enter/Espacio dentro del input de título, del asa o de los botones
+        // internos NO debe re-disparar la selección.
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
+    >
+      {isOver && draggingGroup && !isDragging && <InsertionLine />}
+      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={handleLabel}
+          title={handleLabel}
+          className={HANDLE}
+        >
+          <GripVertical className="h-5 w-5" />
+        </button>
+        {title}
+        {actions}
+      </div>
+      <ul
+        ref={body.setNodeRef}
+        className={cn('space-y-1.5 rounded-md', draggingChannel && targetClasses(accepts(active ?? null, bodyData), body.isOver))}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <SortableContext items={channelIds} strategy={verticalListSortingStrategy}>
+          {children}
+        </SortableContext>
+        {emptyLabel && <li className={DROP_ZONE}>{emptyLabel}</li>}
+      </ul>
+      <div onClick={(e) => e.stopPropagation()}>{footer}</div>
+    </div>
+  );
+}
+
+function SortableChannel({
+  id,
+  col,
+  group,
+  index,
+  reducedMotion,
+  handleLabel,
+  children,
+}: {
+  id: string;
+  col: number;
+  group: number;
+  index: number;
+  reducedMotion: boolean;
+  handleLabel: string;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, active } =
+    useSortable({ id, data: { type: 'channel', col, group, index }, transition: reducedMotion ? null : undefined });
+  const draggingChannel = (active?.data.current as WallDragData | undefined)?.type === 'channel';
+  const style: CSSProperties = { transform: CSS.Transform.toString(transform), transition };
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      tabIndex={-1}
+      data-testid="builder-channel-row"
+      className={cn(
+        'relative flex min-h-11 items-center gap-2 rounded-md border border-transparent px-3 py-2 text-xs hover:bg-muted/50',
+        isDragging && 'border-dashed border-border opacity-40'
+      )}
+    >
+      {isOver && draggingChannel && !isDragging && <InsertionLine />}
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={handleLabel}
+        title={handleLabel}
+        className={cn(HANDLE, '-ml-2')}
+      >
+        <GripVertical className="h-5 w-5" />
+      </button>
+      {children}
+    </li>
+  );
+}
+
+/** "Mover a…": el destino actual aparece deshabilitado (Radix ⇒ aria-disabled, onSelect no dispara). */
+function MoveToMenu({
+  label,
+  targets,
+  onPick,
+  withText = false,
+}: {
+  label: string;
+  targets: { key: string; label: string; current: boolean }[];
+  onPick: (key: string) => void;
+  withText?: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          className={cn(
+            TAP,
+            'shrink-0 gap-1.5 text-muted-foreground hover:bg-muted hover:text-foreground',
+            withText && 'w-full border border-border px-3 text-xs'
+          )}
+        >
+          <ArrowRightLeft className="h-4 w-4" />
+          {withText && <span>{label}</span>}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {targets.map((target) => (
+          <DropdownMenuItem key={target.key} className="min-h-11" disabled={target.current} onSelect={() => onPick(target.key)}>
+            <span className="flex-1">{target.label}</span>
+            {target.current && <Check aria-hidden="true" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** "Más acciones" (⋯): solo lo secundario — Subir, Bajar, Quitar. */
+function MoreActions({
+  label,
+  items,
+}: {
+  label: string;
+  items: { label: string; onSelect: () => void; destructive?: boolean }[];
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          className={cn(TAP, 'shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground')}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {items.map((item) => (
+          <DropdownMenuItem
+            key={item.label}
+            className="min-h-11"
+            variant={item.destructive ? 'destructive' : 'default'}
+            onSelect={item.onSelect}
+          >
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

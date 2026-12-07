@@ -1,6 +1,6 @@
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import es from '@/messages/es.json';
 import type { WallLayout } from '@/lib/types';
 import { MAX_WALL_TEXT_LEN } from '@/lib/wall-editor';
@@ -28,7 +28,47 @@ function renderBuilder(layout: WallLayout = LAYOUT, onChange = vi.fn()) {
   return onChange;
 }
 
-afterEach(cleanup);
+const W = es.charts.spectrogramsPage.wall;
+const HINT_KEY = 'wall-builder:dnd-hint-dismissed';
+
+/** Radix abre con teclado (Enter): en jsdom `fireEvent.click` no abre menús. */
+function openMenu(trigger: HTMLElement) {
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  return screen.getByRole('menu');
+}
+
+/** Tarjeta del grupo (el nodo con `data-testid="builder-group"`) que contiene ese título. */
+/** Live region de dnd-kit (anuncios para lectores de pantalla). */
+function liveRegion() {
+  const el = document.querySelector('[id^="DndLiveRegion"]');
+  if (!el) throw new Error('Sin live region de dnd-kit');
+  return el;
+}
+
+function groupCard(title: string) {
+  const card = screen.getByDisplayValue(title).closest('[data-testid="builder-group"]');
+  if (!card) throw new Error(`No hay tarjeta para el grupo ${title}`);
+  return card as HTMLElement;
+}
+
+/** Muro del escenario de la spec: ANDES y CENTRO en la columna 1, vacía la 2, PACÍFICO en la 3. */
+const C1 = { channel: 'C1.STA.00.HHZ', label: 'Santiago' };
+const C2 = { channel: 'C1.STB.00.HHZ', label: 'Mendoza' };
+const P1 = { channel: 'G.PEL.00.BHZ', label: 'Peldehue' };
+const THREE_COLUMNS: WallLayout = {
+  columns: [
+    { groups: [{ title: 'ANDES', channels: [C1, C2] }, { title: 'CENTRO', channels: [] }] },
+    { groups: [] },
+    { groups: [{ title: 'PACÍFICO', channels: [P1] }] },
+  ],
+  showMetrics: false,
+};
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('WallBuilder', () => {
   it('agrega un canal del catálogo al grupo activo', () => {
@@ -99,7 +139,7 @@ describe('WallBuilder', () => {
     expect(next.columns[0].groups[0].title).toBe('PACÍFICO');
   });
 
-  it('las flechas reordenan canales dentro del grupo', () => {
+  it('"Bajar" desde "Más acciones" reordena canales dentro del grupo', () => {
     const layout: WallLayout = {
       columns: [{ groups: [{ title: 'ASIA', channels: [TOKYO, LIMA] }] }],
       showMetrics: false,
@@ -107,9 +147,28 @@ describe('WallBuilder', () => {
     const onChange = renderBuilder(layout);
     // fila de Tokyo dentro de la estructura del muro (no del catálogo)
     const rows = screen.getAllByTestId('builder-channel-row');
-    fireEvent.click(rows[0].querySelector('button[aria-label="Bajar"]')!);
+    const menu = openMenu(within(rows[0]).getByRole('button', { name: W.moreActions }));
+    fireEvent.click(within(menu).getByRole('menuitem', { name: W.moveDown }));
     const next = onChange.mock.calls[0][0] as WallLayout;
     expect(next.columns[0].groups[0].channels).toEqual([LIMA, TOKYO]);
+  });
+
+  it('"Subir" y "Quitar" del grupo viven en su "Más acciones"', () => {
+    const layout: WallLayout = {
+      columns: [{ groups: [{ title: 'ASIA', channels: [] }, { title: 'AMÉRICA', channels: [] }] }],
+      showMetrics: false,
+    };
+    const onChange = renderBuilder(layout);
+    const america = groupCard('AMÉRICA');
+    let menu = openMenu(within(america).getAllByRole('button', { name: W.moreActions })[0]);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: W.moveUp }));
+    expect((onChange.mock.calls[0][0] as WallLayout).columns[0].groups.map((g) => g.title)).toEqual([
+      'AMÉRICA',
+      'ASIA',
+    ]);
+    menu = openMenu(within(groupCard('ASIA')).getAllByRole('button', { name: W.moreActions })[0]);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: W.removeGroup }));
+    expect((onChange.mock.calls[1][0] as WallLayout).columns[0].groups.map((g) => g.title)).toEqual(['AMÉRICA']);
   });
 
   it('agregar columna y grupo', () => {
@@ -174,5 +233,176 @@ describe('WallBuilder', () => {
     const afterAdd = onChange.mock.calls[0][0] as WallLayout;
     expect(afterAdd.columns[0].groups[0].channels).toEqual([LIMA]);
     expect(afterAdd.columns[0].groups[1].channels).toEqual([]);
+  });
+
+  describe('affordances de arrastre y acciones visibles', () => {
+    it('cada grupo y cada canal muestran un asa "Arrastrar …" sin hover, con los attributes de dnd-kit', () => {
+      renderBuilder(THREE_COLUMNS);
+      for (const name of ['ANDES', 'CENTRO', 'PACÍFICO', 'Santiago', 'Mendoza', 'Peldehue']) {
+        const handle = screen.getByRole('button', { name: `Arrastrar ${name}` });
+        expect(handle.getAttribute('aria-roledescription')).toBeTruthy();
+        // El asa es la affordance principal: táctil de 44 px siempre y sin robar el scroll del resto.
+        expect(handle.className).toContain('min-h-11');
+        expect(handle.className).toContain('touch-none');
+        expect(handle.className).not.toMatch(/opacity-0|group-hover/);
+      }
+    });
+
+    it('"Mover a…" es visible en cada canal y "Mover grupo a…" en cada grupo, fuera de "Más acciones"', () => {
+      renderBuilder(THREE_COLUMNS);
+      const rows = screen.getAllByTestId('builder-channel-row');
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        expect(within(row).getByRole('button', { name: W.moveTo })).toBeTruthy();
+        expect(within(row).getByRole('button', { name: W.moreActions })).toBeTruthy();
+      }
+      for (const title of ['ANDES', 'CENTRO', 'PACÍFICO']) {
+        expect(within(groupCard(title)).getByRole('button', { name: W.moveGroupTo })).toBeTruthy();
+      }
+      // Ningún botón de flecha/quitar suelto en la fila: van en el menú.
+      expect(within(rows[0]).queryByRole('button', { name: W.moveUp })).toBeNull();
+      expect(within(rows[0]).queryByRole('button', { name: W.remove })).toBeNull();
+    });
+
+    it('grupo vacío y columna vacía muestran "Suelte acá"', () => {
+      renderBuilder(THREE_COLUMNS);
+      // CENTRO (grupo sin canales) + columna 2 (sin grupos)
+      expect(screen.getAllByText(W.dropHere)).toHaveLength(2);
+      expect(within(groupCard('CENTRO')).getByText(W.dropHere)).toBeTruthy();
+    });
+  });
+
+  describe('"Mover a…"', () => {
+    it('mueve un grupo a "Columna 3" y queda último; la columna actual está deshabilitada', () => {
+      const onChange = renderBuilder(THREE_COLUMNS);
+      const menu = openMenu(within(groupCard('ANDES')).getByRole('button', { name: W.moveGroupTo }));
+      expect(within(menu).getByRole('menuitem', { name: 'Columna 1' }).getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(within(menu).getByRole('menuitem', { name: 'Columna 3' }));
+      const next = onChange.mock.calls[0][0] as WallLayout;
+      expect(next.columns[0].groups.map((g) => g.title)).toEqual(['CENTRO']);
+      expect(next.columns[2].groups.map((g) => g.title)).toEqual(['PACÍFICO', 'ANDES']);
+      expect(next.columns[2].groups[1].channels).toEqual([C1, C2]);
+    });
+
+    it('mueve un canal a "Columna 3 · PACÍFICO" y queda último; su grupo actual está deshabilitado', () => {
+      const onChange = renderBuilder(THREE_COLUMNS);
+      const row = screen.getByText('Santiago').closest('[data-testid="builder-channel-row"]') as HTMLElement;
+      const menu = openMenu(within(row).getByRole('button', { name: W.moveTo }));
+      expect(within(menu).getByRole('menuitem', { name: 'Columna 1 · ANDES' }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      fireEvent.click(within(menu).getByRole('menuitem', { name: 'Columna 3 · PACÍFICO' }));
+      const next = onChange.mock.calls[0][0] as WallLayout;
+      expect(next.columns[0].groups[0].channels).toEqual([C2]);
+      expect(next.columns[2].groups[0].channels).toEqual([P1, C1]);
+    });
+
+    it('con una sola columna la única opción está deshabilitada y no emite onChange', () => {
+      const onChange = renderBuilder(LAYOUT);
+      const menu = openMenu(within(groupCard('ASIA')).getByRole('button', { name: W.moveGroupTo }));
+      const items = within(menu).getAllByRole('menuitem');
+      expect(items).toHaveLength(1);
+      expect(items[0].getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(items[0]);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('teclado (dnd-kit KeyboardSensor)', () => {
+    // dnd-kit engancha el keydown de la ventana en un setTimeout(0) después de activar.
+    const tick = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+
+    /* jsdom no hace layout: todos los rects miden 0×0, así que la navegación con
+     * flechas de `sortableKeyboardCoordinates` no tiene a dónde ir y el destino
+     * real de Espacio-flechas-Espacio NO es observable acá. Se cubre: que el asa
+     * (y SOLO el asa) inicia el arrastre, que se anuncia en español, y que Escape
+     * cancela sin onChange. El recorrido completo con flechas va al QA visual. */
+    it('Espacio en el asa toma el canal y lo anuncia en español; Escape cancela sin onChange', async () => {
+      const onChange = renderBuilder(THREE_COLUMNS);
+      const handle = screen.getByRole('button', { name: 'Arrastrar Santiago' });
+      handle.focus();
+      fireEvent.keyDown(handle, { key: ' ', code: 'Space' });
+      await tick();
+      // dnd-kit refleja el arrastre en aria-pressed del asa; el anuncio de inicio
+      // lo pisa enseguida el de "sobre…" (mismo live region), por eso se busca el nombre.
+      expect(handle.getAttribute('aria-pressed')).toBe('true');
+      expect(liveRegion().textContent).toMatch(/Santiago/);
+      fireEvent.keyDown(handle, { key: 'Escape', code: 'Escape' });
+      await tick();
+      expect(liveRegion().textContent).toBe('Se canceló el arrastre. Santiago quedó donde estaba.');
+      expect(handle.getAttribute('aria-pressed')).not.toBe('true');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('Espacio sobre la fila (fuera del asa) NO inicia un arrastre', async () => {
+      renderBuilder(THREE_COLUMNS);
+      const row = screen.getByText('Santiago').closest('[data-testid="builder-channel-row"]') as HTMLElement;
+      row.focus();
+      fireEvent.keyDown(row, { key: ' ', code: 'Space' });
+      await tick();
+      expect(screen.getByRole('button', { name: 'Arrastrar Santiago' }).getAttribute('aria-pressed')).not.toBe('true');
+    });
+  });
+
+  describe('mouse: el arrastre arranca SOLO desde el asa', () => {
+    // MouseSensor con distance 5: mousedown + mousemove de 20 px activa.
+    function dragFrom(el: HTMLElement) {
+      fireEvent.mouseDown(el, { button: 0, clientX: 0, clientY: 0 });
+      fireEvent.mouseMove(document, { clientX: 20, clientY: 0 });
+    }
+    // Tras soltar, dnd-kit deja ~50 ms un listener de captura que se traga todo
+    // click del documento (anti-click accidental post-arrastre): se espera a que
+    // lo quite para no contaminar a los tests siguientes.
+    async function release() {
+      fireEvent.mouseUp(document);
+      await act(async () => new Promise((r) => setTimeout(r, 80)));
+    }
+
+    it('arrastrar desde el asa activa el arrastre', async () => {
+      renderBuilder(THREE_COLUMNS);
+      const handle = screen.getByRole('button', { name: 'Arrastrar Santiago' });
+      dragFrom(handle);
+      await act(async () => {});
+      expect(handle.getAttribute('aria-pressed')).toBe('true');
+      await release();
+    });
+
+    it('arrastrar desde el texto de la fila NO activa nada (la fila conserva scroll y clics)', async () => {
+      renderBuilder(THREE_COLUMNS);
+      dragFrom(screen.getByText('Santiago', { selector: '[data-testid="builder-channel-row"] span' }));
+      await act(async () => {});
+      const pressed = screen.getByRole('button', { name: 'Arrastrar Santiago' }).getAttribute('aria-pressed');
+      await release(); // antes del expect: si falla, no deja el listener anti-click colgado
+      expect(pressed).not.toBe('true');
+    });
+  });
+
+  describe('pista de primer uso', () => {
+    it('se muestra sin flag; "Entendido" la oculta y la recuerda en localStorage', () => {
+      renderBuilder();
+      expect(screen.getByText(W.dndHint)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: W.dndHintDismiss }));
+      expect(screen.queryByText(W.dndHint)).toBeNull();
+      expect(localStorage.getItem(HINT_KEY)).toBe('1');
+    });
+
+    it('con la flag guardada no aparece', () => {
+      localStorage.setItem(HINT_KEY, '1');
+      renderBuilder();
+      expect(screen.queryByText(W.dndHint)).toBeNull();
+    });
+
+    it('si localStorage tira, se muestra, se oculta al descartar y no rompe', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('SecurityError');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+      renderBuilder();
+      expect(screen.getByText(W.dndHint)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: W.dndHintDismiss }));
+      expect(screen.queryByText(W.dndHint)).toBeNull();
+    });
   });
 });
