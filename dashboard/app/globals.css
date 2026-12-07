@@ -9,6 +9,9 @@
  */
 @layer base {
   :root {
+    /* Alto de la barra de navegación inferior mobile (F2b, D19), sin la
+       safe-area. Lo usan .pb-tabbar y el ajuste del botón de UserWay. */
+    --tabbar-h: 4rem;
     --background: 210 30% 98%;
     --foreground: 215 35% 8%;
     --card: 0 0% 100%;
@@ -182,5 +185,28 @@
 @layer utilities {
   .pb-safe {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  /* La barra inferior misma: solo la safe-area, sin mínimo (D19). */
+  .pb-safe-inset {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* Contenido con la barra inferior debajo: su alto + safe-area + aire. */
+  .pb-tabbar {
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1.5rem);
+  }
+}
+
+/*
+ * UserWay (D20): su widget_base.css pone el botón de las posiciones de abajo
+ * (p3 derecha, p4 centro, p5 izquierda) en `bottom: 13px` sin !important,
+ * sobre la barra inferior. Debajo de md se sube por encima de ella. Límite:
+ * un "nudge" configurado en el panel de UserWay se escribe en línea con
+ * !important y le gana a esta regla.
+ */
+@media (max-width: 767px) {
+  .uwy.userway_p3 .userway_buttons_wrapper,
+  .uwy.userway_p4 .userway_buttons_wrapper,
+  .uwy.userway_p5 .userway_buttons_wrapper {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 0.5rem) !important;
   }
 }

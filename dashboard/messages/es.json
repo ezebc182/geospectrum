@@ -43,7 +43,10 @@
       "viewer": "Viewer"
     },
     "stations": "Estaciones",
-    "feedback": "Feedback"
+    "feedback": "Feedback",
+    "more": "Más",
+    "mobileNav": "Navegación principal",
+    "spectrogramsShort": "Espectros"
   },
   "auth": {
     "badge": "Acceso por invitación",

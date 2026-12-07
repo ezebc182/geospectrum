@@ -116,6 +116,11 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     'max-md:pb-safe',
     'data-[state=open]:animate-sheet-in',
     'data-[active=true]:bg-sidebar-accent',
+    // F2b: barra inferior y espacio para ella (D16, D19).
+    'max-md:pb-tabbar',
+    'pb-safe-inset',
+    'md:hidden',
+    'aria-[current=page]:text-primary',
   ])('genera regla para %s', (cls) => {
     expect(has(`.${escapeClass(cls)}`), cls).toBe(true);
   });
@@ -128,6 +133,21 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     expect(css.match(
       /\.pb-safe\s*\{[^}]*padding-bottom:\s*max\(1rem,\s*env\(safe-area-inset-bottom\)\)/,
     )).not.toBeNull();
+  });
+
+  it('las utilidades de la barra inferior usan su alto y la safe-area (D19)', () => {
+    expect(css.match(
+      /\.pb-tabbar\s*\{[^}]*padding-bottom:\s*calc\(var\(--tabbar-h\)\s*\+\s*env\(safe-area-inset-bottom\)/,
+    )).not.toBeNull();
+    expect(css.match(/\.pb-safe-inset\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom\)/)).not.toBeNull();
+    expect(css.match(/--tabbar-h:\s*4rem/)).not.toBeNull();
+  });
+
+  it('el botón de UserWay sube por encima de la barra solo debajo de md (D20)', () => {
+    const block = css.match(/@media \(max-width: 767px\)\s*\{([^@]*userway_buttons_wrapper[^@]*)\}/);
+    expect(block, 'regla de UserWay dentro de max-width 767px').not.toBeNull();
+    expect(block![1]).toMatch(/\.uwy\.userway_p3 \.userway_buttons_wrapper/);
+    expect(block![1]).toMatch(/bottom:\s*calc\(var\(--tabbar-h\)[^;]*!important/);
   });
 
   it('no queda el import de tw-animate-css (v4, inerte)', () => {

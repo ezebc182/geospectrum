@@ -43,7 +43,10 @@
       "viewer": "Viewer"
     },
     "stations": "Stations",
-    "feedback": "Feedback"
+    "feedback": "Feedback",
+    "more": "More",
+    "mobileNav": "Main navigation",
+    "spectrogramsShort": "Spectra"
   },
   "auth": {
     "badge": "Invitation-only access",
