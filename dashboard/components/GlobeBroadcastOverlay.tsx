@@ -13,11 +13,11 @@
  * ventana corta y al área activa del usuario.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import useSWR from 'swr';
-import { X, Radio, Settings2, LayoutGrid, ChevronLeft, ChevronRight, Minimize2, Maximize2 } from 'lucide-react';
+import { X, Radio, Settings2, LayoutGrid, ChevronLeft, ChevronRight, Minimize2, Maximize2, List } from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 
 import { seismicAPI } from '@/lib/api';
@@ -185,6 +185,20 @@ export interface GlobeBroadcastOverlayProps {
   /** Evento que arranca como spotlight (viene del `?event=` de un link
    *  compartido). Gana UNA vez: después el ciclo sigue según `focusMode`. */
   initialEventId?: string | null;
+}
+
+/** Altitud de cámara (en radios del globo) con la que el planeta entero
+ *  entra en un visor de `width`×`height`. La cámara de three-globe tiene 50°
+ *  de FOV vertical; en horizontal el FOV efectivo se achica con el aspecto,
+ *  así que en un teléfono vertical manda el ANCHO. Con aspecto ≥ 1 la
+ *  fórmula da ~1,37: se conserva el 1,35 de siempre. */
+export function fitGlobeAltitude(width: number, height: number): number {
+  const DESKTOP = 1.35;
+  if (!(width > 0) || !(height > 0) || width >= height) return DESKTOP;
+  const halfFov = (25 * Math.PI) / 180;
+  const halfFovH = Math.atan(Math.tan(halfFov) * Math.min(1, width / height));
+  // Vertical: +8 % de margen para que el borde no toque los lados.
+  return Math.max(DESKTOP, (1 / Math.sin(halfFovH) - 1) * 1.08);
 }
 
 export function GlobeBroadcastOverlay({
@@ -651,6 +665,10 @@ export function GlobeBroadcastOverlay({
   // la página. Se mantiene `viewportHeight` como fuente en fullscreen porque
   // ya sigue el resize de la ventana.
   const globeHeight = fullscreen ? viewportHeight : (embeddedHeight ?? null);
+  const globeAltitude =
+    globeHeight !== null && typeof window !== 'undefined'
+      ? fitGlobeAltitude(window.innerWidth, globeHeight)
+      : 1.35;
 
   const overlay = (
     // overflow-hidden en la raíz: ningún panel del HUD genera scroll; el
@@ -659,10 +677,22 @@ export function GlobeBroadcastOverlay({
       data-testid="broadcast-root"
       className={
         fullscreen
-          ? 'fixed inset-0 z-[100] overflow-hidden bg-background'
+          ? 'fixed inset-x-0 z-[1060] overflow-hidden bg-background'
           : 'relative w-full overflow-hidden rounded-xl border border-border bg-background'
       }
-      style={fullscreen ? undefined : { height: embeddedHeight }}
+      // En pantalla completa, por encima del header y de la barra inferior
+      // mobile (z 1040/1050) y FUERA del notch y del indicador de inicio: antes
+      // los botones quedaban tapados y no había cómo salir. La sombra pinta
+      // las franjas de las safe areas con el fondo.
+      style={
+        fullscreen
+          ? {
+              top: 'env(safe-area-inset-top)',
+              bottom: 'env(safe-area-inset-bottom)',
+              boxShadow: '0 0 0 100vmax hsl(var(--background))',
+            }
+          : { height: embeddedHeight }
+      }
     >
       {/* Globo full-bleed detrás del HUD */}
       <div className="absolute inset-0">
@@ -674,7 +704,9 @@ export function GlobeBroadcastOverlay({
             pointScale={1.6}
             // Misma altitud full-bleed que el hero de la landing: con el
             // default (2.5) el globo flotaba chico en un mar de fondo vacío.
-            initialAltitude={1.35}
+            // Entra completo en la pantalla: en escritorio sigue siendo 1,35;
+            // en un teléfono vertical se aleja hasta que el ancho alcanza.
+            initialAltitude={globeAltitude}
             // El globo queda QUIETO y gira sólo un momento cuando entra un
             // sismo (pedido del usuario 2026-08-22): así el movimiento
             // significa "acaba de pasar algo" en vez de ser decoración que
@@ -851,7 +883,7 @@ export function GlobeBroadcastOverlay({
       )}
 
       {/* HUD: barra superior */}
-      <div data-testid="broadcast-hud" className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-4 bg-background/85 backdrop-blur border-b border-border px-4 py-2 max-md:relative max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1 max-md:px-3">
+      <div data-testid="broadcast-hud" className="absolute top-0 inset-x-0 z-10 flex items-center justify-between gap-4 bg-background/85 backdrop-blur border-b border-border px-4 py-2 max-md:relative max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1 max-md:px-3 md:pr-36">
         <div className="flex items-center gap-2 min-w-0">
           <Radio className="h-4 w-4 text-severity-critical animate-pulse shrink-0" />
           <span className="truncate font-heading font-bold text-foreground whitespace-nowrap">
@@ -898,36 +930,6 @@ export function GlobeBroadcastOverlay({
               {t('nextUpdate', { seconds: secondsLeft })}
             </span>
           )}
-          <button
-            onClick={openBillboard}
-            aria-label={t('billboardMode')}
-            title={t('billboardMode')}
-            className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => setShowConfig((v) => !v)}
-            aria-label={t('configurePanels')}
-            title={t('configurePanels')}
-            className="p-1.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
-          >
-            <Settings2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={fullscreen ? t('exitFullscreen') : t('enterFullscreen')}
-            title={fullscreen ? t('exitFullscreen') : t('enterFullscreen')}
-            className="rounded-lg p-1.5 transition-colors hover:bg-muted/60 pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
-          >
-            {fullscreen ? (
-              <Minimize2 className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-
           {/* Popover simple (sin Radix: un dropdown con inputs se come el
               typeahead — ver la trampa documentada del repo) */}
           {showConfig && (
@@ -1159,6 +1161,74 @@ export function GlobeBroadcastOverlay({
           )}
         </div>
       )}
+
+      {/* Controles: UN solo juego de botones. En mobile, flotantes sobre el
+          globo encima del listado (o del ticker si está oculto), siempre
+          tocables también en pantalla completa; desde md, en la barra
+          superior como antes (el HUD les reserva el lugar con md:pr-36). */}
+      <div
+        data-testid="broadcast-fabs"
+        className={`absolute right-3 z-20 flex flex-col gap-2 md:right-4 md:top-0 md:h-12 md:flex-row md:items-center md:gap-1 ${
+          panels.feed ? 'max-md:bottom-[calc(38%+3rem)]' : 'max-md:bottom-12'
+        }`}
+      >
+        {(
+          [
+            {
+              key: 'feed',
+              mobileOnly: true,
+              label: panels.feed ? t('hideFeed') : t('showFeed'),
+              icon: <List className="h-5 w-5" aria-hidden="true" />,
+              onClick: () => togglePanel('feed'),
+              pressed: panels.feed,
+            },
+            {
+              key: 'billboard',
+              label: t('billboardMode'),
+              icon: <LayoutGrid className="h-5 w-5" aria-hidden="true" />,
+              onClick: openBillboard,
+            },
+            {
+              key: 'config',
+              label: t('configurePanels'),
+              icon: <Settings2 className="h-5 w-5" aria-hidden="true" />,
+              onClick: () => setShowConfig((v) => !v),
+              pressed: showConfig,
+            },
+            {
+              key: 'fullscreen',
+              label: fullscreen ? t('exitFullscreen') : t('enterFullscreen'),
+              icon: fullscreen ? (
+                <Minimize2 className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-5 w-5" aria-hidden="true" />
+              ),
+              onClick: onClose,
+            },
+          ] as {
+            key: string;
+            label: string;
+            icon: ReactNode;
+            onClick: () => void;
+            pressed?: boolean;
+            mobileOnly?: boolean;
+          }[]
+        ).map((fab) => (
+          <button
+            key={fab.key}
+            type="button"
+            onClick={fab.onClick}
+            aria-label={fab.label}
+            aria-pressed={fab.pressed}
+            title={fab.label}
+            className={`flex items-center justify-center transition-colors max-md:size-12 max-md:rounded-full max-md:border max-md:border-border max-md:bg-background/90 max-md:text-foreground max-md:shadow-lg max-md:backdrop-blur max-md:active:scale-95 max-md:aria-pressed:bg-primary max-md:aria-pressed:text-primary-foreground md:rounded md:p-1.5 md:text-muted-foreground md:hover:bg-accent md:hover:text-foreground [&_svg]:md:h-4 [&_svg]:md:w-4 ${
+              fab.mobileOnly ? 'md:hidden' : ''
+            }`}
+          >
+            {fab.icon}
+          </button>
+        ))}
+      </div>
 
       {/* Ticker tipo noticiero: frases generadas de los datos, en loop
           continuo. El contenido va duplicado para que el corte del loop
