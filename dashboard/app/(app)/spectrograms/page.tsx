@@ -38,7 +38,9 @@ import { useStationMetrics } from '@/lib/use-station-metrics';
 import { Activity, Grid3x3, Plus, Search, X, MapPin, Loader2 } from 'lucide-react';
 
 type ViewMode = 'grid' | 'list';
-type GridSize = 2 | 3 | 4 | 6;
+type GridSize = 1 | 2 | 3 | 4 | 6;
+const GRID_SIZES: GridSize[] = [1, 2, 3, 4, 6];
+const GRID_STORAGE_KEY = 'geospectrum:spectrogram-grid-cols';
 type PageTab = 'cards' | 'wall';
 
 const STORAGE_KEY = 'spectrograms.selectedCities.v1';
@@ -80,6 +82,18 @@ function SpectrogramsLiveView() {
   );
   const [hydrated, setHydrated] = useState(false);
   const [gridCols, setGridCols] = useState<GridSize>(3);
+  // Columnas: la elección guardada; si no hay, 1 en un teléfono (< 640 px) y
+  // 3 en pantallas más anchas. Por efecto, no en el useState: localStorage y
+  // matchMedia en el render rompen la hidratación.
+  useEffect(() => {
+    const stored = Number(window.localStorage.getItem(GRID_STORAGE_KEY));
+    if ((GRID_SIZES as number[]).includes(stored)) setGridCols(stored as GridSize);
+    else if (window.matchMedia?.('(max-width: 639px)').matches) setGridCols(1);
+  }, []);
+  const chooseGridCols = (cols: GridSize) => {
+    setGridCols(cols);
+    window.localStorage.setItem(GRID_STORAGE_KEY, String(cols));
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [showCitySelector, setShowCitySelector] = useState(false);
   const [liveChannelsByCity, setLiveChannelsByCity] = useState<Record<string, string>>({});
@@ -206,6 +220,7 @@ function SpectrogramsLiveView() {
   };
 
   const gridColsClass = {
+    1: 'grid-cols-1',
     2: 'grid-cols-2',
     3: 'grid-cols-3',
     4: 'grid-cols-4',
@@ -218,10 +233,12 @@ function SpectrogramsLiveView() {
     <div>
       {/* Header */}
       <div className="mb-6">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h1 className="font-heading text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
-              <Activity className="h-8 w-8 text-primary" />
+        {/* Debajo de sm: título arriba y controles en su propia fila, a todo
+            el ancho (antes quedaban pegados al título y se perdían). */}
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-heading mb-2 flex items-center gap-3 text-2xl font-bold text-foreground sm:text-3xl">
+              <Activity className="h-7 w-7 shrink-0 text-primary sm:h-8 sm:w-8" />
               {t('title')}
             </h1>
             <p className="text-muted-foreground">
@@ -229,24 +246,26 @@ function SpectrogramsLiveView() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 bg-card border border-border rounded-lg p-2">
-              <Grid3x3 className="h-4 w-4 text-muted-foreground" />
+          <div data-testid="spectrogram-controls" className="flex items-stretch gap-3 max-sm:w-full">
+            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 max-sm:flex-1">
+              <Grid3x3 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <select
+                aria-label={t('columnsLabel')}
                 value={gridCols}
-                onChange={(e) => setGridCols(Number(e.target.value) as GridSize)}
-                className="bg-transparent text-sm font-medium text-foreground border-none outline-none cursor-pointer"
+                onChange={(e) => chooseGridCols(Number(e.target.value) as GridSize)}
+                className="w-full cursor-pointer border-none bg-transparent text-base font-medium text-foreground outline-none sm:text-sm"
               >
-                <option value={2}>{t('columns', { count: 2 })}</option>
-                <option value={3}>{t('columns', { count: 3 })}</option>
-                <option value={4}>{t('columns', { count: 4 })}</option>
-                <option value={6}>{t('columns', { count: 6 })}</option>
+                {GRID_SIZES.map((cols) => (
+                  <option key={cols} value={cols}>
+                    {t('columns', { count: cols })}
+                  </option>
+                ))}
               </select>
-            </div>
+            </label>
 
             <button
               onClick={() => setShowCitySelector(!showCitySelector)}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity font-semibold"
+              className="flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground transition-opacity hover:opacity-90 max-sm:flex-1"
             >
               <Plus className="h-4 w-4" />
               {t('addCity')}
@@ -254,13 +273,13 @@ function SpectrogramsLiveView() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between bg-accent border border-border rounded-lg p-4">
-          <div className="flex items-center gap-4 text-sm font-data">
+        <div className="flex items-center justify-between bg-accent border border-border rounded-lg p-3 sm:p-4">
+          <div className="flex flex-col gap-2 text-sm font-data sm:flex-row sm:items-center sm:gap-4">
             <div>
               <span className="text-accent-foreground font-semibold font-sans">{t('liveLegendLabel')}</span>
               <span className="text-muted-foreground ml-2">{t('liveLegendDescription')}</span>
             </div>
-            <div className="h-4 w-px bg-border"></div>
+            <div className="hidden h-4 w-px bg-border sm:block"></div>
             <div>
               <span className="text-accent-foreground font-semibold font-sans">{t('historyLegendLabel')}</span>
               <span className="text-muted-foreground ml-2">{t('historyLegendDescription')}</span>
