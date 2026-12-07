@@ -27,9 +27,10 @@ export function SpectronetWall({
   const now = nowMs ?? Date.now();
 
   return (
-    <div className="flex h-full justify-center gap-3 overflow-hidden p-3">
+    // Mobile: columnas apiladas con scroll vertical; cinco columnas de 336 px no entran en 360.
+    <div className="flex h-full justify-center gap-3 overflow-hidden p-3 max-md:flex-col max-md:justify-start max-md:overflow-y-auto">
       {wall.layout.columns.map((column, ci) => (
-        <div key={ci} className="flex flex-col gap-2 overflow-hidden">
+        <div key={ci} className="flex flex-col gap-2 overflow-hidden max-md:shrink-0 max-md:overflow-visible">
           {column.groups.map((group) => (
             <div key={group.key ?? group.title}>
               <div className="border-b border-gray-700 bg-black px-1 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">

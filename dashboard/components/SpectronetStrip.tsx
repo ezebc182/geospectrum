@@ -22,14 +22,14 @@ export function SpectronetStrip({
   metricsLine,
 }: SpectronetStripProps) {
   return (
-    <div className="flex items-stretch" style={{ height }}>
+    <div className="flex min-w-0 items-stretch" style={{ height }}>
       <div
-        className="flex items-center justify-end bg-black pr-1.5 text-right font-mono text-[10px] font-bold uppercase leading-none tracking-tight text-white"
+        className="flex shrink-0 items-center justify-end bg-black pr-1.5 text-right font-mono text-[10px] font-bold uppercase leading-none tracking-tight text-white"
         style={{ width: SPECTRONET_LABEL_WIDTH }}
       >
         {label.toUpperCase()}
       </div>
-      <div className="relative">
+      <div className="relative min-w-0 flex-1">
         <LiveSpectrogramCanvas channel={channel} label={label} width={width} height={height} variant="bare" />
         {metricsLine ? (
           /* Overlay absoluto a propósito: el muro de la cartelera está
