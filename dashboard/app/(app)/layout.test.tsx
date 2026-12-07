@@ -55,6 +55,13 @@ function renderHeader(): HTMLElement {
 }
 
 describe('header del shell — presupuesto de 360 px (D2)', () => {
+  it('queda debajo del notch y fijo arriba en mobile, sin cambiar su alto útil', () => {
+    const header = renderHeader();
+    // box-content: el inset se suma a los 56 px en vez de comérselos.
+    expect(header).toHaveClass('h-14', 'box-content', 'pt-safe-top');
+    expect(header).toHaveClass('max-md:sticky', 'max-md:top-0', 'max-md:z-[1040]', 'max-md:bg-background');
+  });
+
   it('padding y separación compactos en mobile', () => {
     const header = renderHeader();
     expect(header).toHaveClass('px-2', 'sm:px-4', 'gap-1', 'sm:gap-2');

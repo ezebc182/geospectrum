@@ -121,6 +121,9 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     'pb-safe-inset',
     'md:hidden',
     'aria-[current=page]:text-primary',
+    // Header debajo del notch (app instalada con viewport-fit=cover).
+    'pt-safe-top',
+    'max-md:sticky',
   ])('genera regla para %s', (cls) => {
     expect(has(`.${escapeClass(cls)}`), cls).toBe(true);
   });
@@ -141,6 +144,10 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     )).not.toBeNull();
     expect(css.match(/\.pb-safe-inset\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom\)/)).not.toBeNull();
     expect(css.match(/--tabbar-h:\s*4rem/)).not.toBeNull();
+  });
+
+  it('.pt-safe-top usa el inset superior (header debajo del notch)', () => {
+    expect(css.match(/\.pt-safe-top\s*\{[^}]*padding-top:\s*env\(safe-area-inset-top\)/)).not.toBeNull();
   });
 
   it('el botón de UserWay sube por encima de la barra solo debajo de md (D20)', () => {
