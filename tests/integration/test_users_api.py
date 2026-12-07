@@ -79,7 +79,14 @@ def _default_totp_login_attempt_limiter():
     fake_limiter.register_failure = AsyncMock(return_value=1)
     fake_limiter.reset = AsyncMock(return_value=None)
     app.state.totp_login_attempt_limiter = fake_limiter
+    # Fake aparte para /auth/login: no mezcla sus llamadas con las del 2FA.
+    password_limiter = MagicMock()
+    password_limiter.check_not_locked = AsyncMock(return_value=None)
+    password_limiter.register_failure = AsyncMock(return_value=1)
+    password_limiter.reset = AsyncMock(return_value=None)
+    app.state.password_login_attempt_limiter = password_limiter
     yield fake_limiter
+    del app.state._state["password_login_attempt_limiter"]
 
 
 class _LazyPool:

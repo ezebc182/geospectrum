@@ -47,7 +47,7 @@
   "auth": {
     "badge": "Invitation-only access",
     "title": "Enter the control room",
-    "subtitle": "Sign in with the Google account that received your invitation.",
+    "subtitle": "Sign in with Google or with your email and password.",
     "googleButton": "Continue with Google",
     "noInvitation": "No invitation? Join the waitlist at",
     "oauthErrors": {
@@ -59,6 +59,22 @@
       "accountDeactivated": "Your account has been deactivated. Contact an administrator to restore access.",
       "googleRejected": "Google rejected the sign-in.",
       "generic": "Google sign-in could not be completed."
+    },
+    "or": "or",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "codeLabel": "Verification code",
+    "codeHint": "Enter the code from your authenticator app or a backup code.",
+    "verify": "Verify",
+    "verifying": "Verifying…",
+    "back": "Back",
+    "passwordErrors": {
+      "invalidCredentials": "Incorrect email or password.",
+      "invalidCode": "Invalid code. Check your authenticator app code or backup code.",
+      "tooManyAttempts": "Too many failed attempts. Wait 15 minutes and try again.",
+      "generic": "Could not sign in. Try again in a few minutes."
     }
   },
   "dashboard": {

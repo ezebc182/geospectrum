@@ -9,17 +9,17 @@ import { Activity, LogIn } from 'lucide-react';
 
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { ApiStatusError, login, verifyTotpLogin } from '@/lib/auth';
 import { resolveGoogleOAuthError } from '@/lib/login-errors';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 /**
- * Login SOLO con Google (decisión del 2026-08-06, junto al cierre
- * invitation-only): el form de email/password se retiró de la UI — el
- * acceso es por invitación consumida vía el email verificado de Google
- * (ver src/services/auth_service.py, Decision 5 de email-invitations).
- * Los endpoints de password siguen existiendo en el backend (gateados por
- * token de invitación) para la futura página /invite/[token].
+ * Login con Google o con email + contraseña. El form de password se retiró
+ * el 2026-08-06 y volvió el 2026-12-06: las cuentas creadas por
+ * /invite/[token] tienen password y no tenían por dónde entrar. El registro
+ * sigue siendo por invitación; /auth/login tiene límite de intentos por email.
  *
  * Estética: la misma identidad "sala de control" de la landing — dark
  * forzado, pulsos de epicentro de fondo (CSS puro, respetan
@@ -35,6 +35,13 @@ function EpicenterPulse({ className }: { className: string }) {
     </span>
   );
 }
+
+type FormErrorKey =
+  | 'passwordErrors.invalidCredentials'
+  | 'passwordErrors.invalidCode'
+  | 'passwordErrors.tooManyAttempts'
+  | 'passwordErrors.generic'
+  | 'oauthErrors.accountDeactivated';
 
 export default function LoginPage() {
   return (
@@ -59,7 +66,67 @@ function LoginPageContent() {
     }
   }, [searchParams]);
 
-  const error = errorCode !== null ? resolveGoogleOAuthError(errorCode, t) : null;
+  const [formErrorKey, setFormErrorKey] = React.useState<FormErrorKey | null>(null);
+  const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [code, setCode] = React.useState('');
+  const [needsCode, setNeedsCode] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const error =
+    formErrorKey !== null
+      ? t(formErrorKey)
+      : errorCode !== null
+        ? resolveGoogleOAuthError(errorCode, t)
+        : null;
+
+  function errorKeyFor(err: unknown, invalidKey: FormErrorKey): FormErrorKey {
+    if (err instanceof ApiStatusError && err.status === 429) return 'passwordErrors.tooManyAttempts';
+    if (err instanceof ApiStatusError && err.status === 403) return 'oauthErrors.accountDeactivated';
+    if (err instanceof ApiStatusError && err.status === 401) return invalidKey;
+    return 'passwordErrors.generic';
+  }
+
+  async function handlePasswordLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorCode(null);
+    setFormErrorKey(null);
+    setSubmitting(true);
+    try {
+      const result = await login(email, password);
+      if (result.requiresTwoFactor) {
+        setNeedsCode(true);
+        setSubmitting(false);
+        return;
+      }
+      // Navegación dura: el middleware ve la cookie nueva y (app) se hidrata de cero.
+      window.location.href = '/';
+    } catch (err: unknown) {
+      setFormErrorKey(errorKeyFor(err, 'passwordErrors.invalidCredentials'));
+      setSubmitting(false);
+    }
+  }
+
+  async function handleVerifyCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormErrorKey(null);
+    setSubmitting(true);
+    try {
+      await verifyTotpLogin(code);
+      window.location.href = '/';
+    } catch (err: unknown) {
+      setFormErrorKey(errorKeyFor(err, 'passwordErrors.invalidCode'));
+      setCode('');
+      setSubmitting(false);
+    }
+  }
+
+  function handleBackToPassword() {
+    setNeedsCode(false);
+    setPassword('');
+    setCode('');
+    setFormErrorKey(null);
+  }
 
   function handleGoogleLogin() {
     // Redirect completo de navegador (NO fetch/XHR): el flujo de Google es
@@ -115,10 +182,102 @@ function LoginPageContent() {
             </p>
           )}
 
-          <Button type="button" className="mt-6 min-h-12 w-full text-base" onClick={handleGoogleLogin}>
-            <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t('googleButton')}
-          </Button>
+          {needsCode ? (
+            <form onSubmit={handleVerifyCode} className="mt-6 flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="code" className="text-sm font-medium">
+                  {t('codeLabel')}
+                </label>
+                <p className="text-xs text-muted-foreground">{t('codeHint')}</p>
+                <Input
+                  id="code"
+                  name="code"
+                  type="text"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  className="min-h-12 text-base"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  disabled={submitting}
+                />
+              </div>
+              <Button type="submit" className="min-h-12 w-full text-base" disabled={submitting}>
+                {submitting ? t('verifying') : t('verify')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-12 w-full"
+                onClick={handleBackToPassword}
+                disabled={submitting}
+              >
+                {t('back')}
+              </Button>
+            </form>
+          ) : (
+            <>
+              <Button
+                type="button"
+                className="mt-6 min-h-12 w-full text-base"
+                onClick={handleGoogleLogin}
+                disabled={submitting}
+              >
+                <LogIn className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t('googleButton')}
+              </Button>
+
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1 bg-border" />
+                <span className="text-xs uppercase text-muted-foreground">{t('or')}</span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <form onSubmit={handlePasswordLogin} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="email" className="text-sm font-medium">
+                    {t('emailLabel')}
+                  </label>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    required
+                    className="min-h-12 text-base"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={submitting}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="password" className="text-sm font-medium">
+                    {t('passwordLabel')}
+                  </label>
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    className="min-h-12 text-base"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={submitting}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="min-h-12 w-full text-base"
+                  disabled={submitting}
+                >
+                  {submitting ? t('signingIn') : t('signIn')}
+                </Button>
+              </form>
+            </>
+          )}
 
           <p className="mt-6 border-t border-border pt-4 text-center text-xs text-muted-foreground">
             {t('noInvitation')}{' '}
