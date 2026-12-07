@@ -101,6 +101,16 @@ describe('MobileTabBar — barra fija solo debajo de md', () => {
     expect(within(nav).getByRole('button', { name: N.more })).toHaveClass('min-h-11');
   });
 
+  it('íconos de 24 px y contenido centrado en la fila (feedback iPhone: se veían pegados arriba)', () => {
+    renderBar();
+    const nav = screen.getByRole('navigation', { name: N.mobileNav });
+    const tabs = [...within(nav).getAllByRole('link'), within(nav).getByRole('button', { name: N.more })];
+    for (const tab of tabs) {
+      expect(tab).toHaveClass('justify-center', 'items-center');
+      expect(tab.querySelector('svg')).toHaveClass('h-6', 'w-6');
+    }
+  });
+
   it('solo la pestaña activa lleva aria-current="page"', () => {
     renderBar('viewer', '/globe');
     const nav = screen.getByRole('navigation', { name: N.mobileNav });

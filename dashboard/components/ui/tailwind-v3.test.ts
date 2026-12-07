@@ -139,7 +139,12 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     expect(css.match(
       /\.pb-tabbar\s*\{[^}]*padding-bottom:\s*calc\(var\(--tabbar-h\)\s*\+\s*env\(safe-area-inset-bottom\)/,
     )).not.toBeNull();
-    expect(css.match(/\.pb-safe-inset\s*\{[^}]*padding-bottom:\s*env\(safe-area-inset-bottom\)/)).not.toBeNull();
+    // La barra no suma el inset entero: con ~34 px en iPhone los íconos
+    // quedaban pegados arriba de un hueco vacío. El indicador de inicio
+    // sigue fuera de los targets de 44 px.
+    expect(css.match(
+      /\.pb-safe-inset\s*\{[^}]*padding-bottom:\s*max\(0\.25rem,\s*calc\(env\(safe-area-inset-bottom\)\s*-\s*0\.75rem\)\)/,
+    )).not.toBeNull();
     expect(css.match(/--tabbar-h:\s*4rem/)).not.toBeNull();
   });
 
@@ -150,11 +155,12 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     expect(block![1]).toMatch(/bottom:\s*calc\(var\(--tabbar-h\)[^;]*!important/);
   });
 
-  it('el zoom de Leaflet mide 44 px con puntero táctil (F4, D25; medía 30)', () => {
+  it('el +/− de Leaflet se oculta con puntero táctil (tapaba los popups; se usa el pellizco)', () => {
     const block = css.match(/@media \(pointer: coarse\)\s*\{([^@]*leaflet-control-zoom[^@]*)\}/);
     expect(block, 'regla de zoom dentro de pointer: coarse').not.toBeNull();
-    expect(block![1]).toMatch(/width:\s*44px/);
-    expect(block![1]).toMatch(/height:\s*44px/);
+    expect(block![1]).toMatch(/\.leaflet-touch \.leaflet-bar\.leaflet-control-zoom\s*\{[^}]*display:\s*none/);
+    // En escritorio no hay regla que lo oculte.
+    expect(css.replace(block![0], '')).not.toMatch(/leaflet-control-zoom[^{]*\{[^}]*display:\s*none/);
   });
 
   it('no queda el import de tw-animate-css (v4, inerte)', () => {

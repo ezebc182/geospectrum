@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import type { PopupOptions } from 'leaflet';
 import type { AreaGeometry, SeismicEvent } from '@/lib/types';
 import { areaViewBounds } from '@/lib/area-view-bounds';
 import {
@@ -35,6 +36,13 @@ import {
   type PlateBoundaryFeature,
 } from '@/lib/plate-boundaries';
 import { Layers, Eye, EyeOff } from 'lucide-react';
+
+// Margen del auto-pan de los popups: arriba vive el botón "Capas" (top-4 +
+// ~48 px) y abajo la leyenda de magnitud; un popup nunca queda debajo de ellos.
+const POPUP_OPTIONS: PopupOptions = {
+  autoPanPaddingTopLeft: [16, 72],
+  autoPanPaddingBottomRight: [16, 72],
+};
 
 interface AdvancedSeismicMapProps {
   eventos: SeismicEvent[];
@@ -222,7 +230,9 @@ export function AdvancedSeismicMap({
         // sólo corre al crear el mapa, y en ese momento el área todavía puede
         // estar cargando. El efecto de reencuadre de más abajo lo corrige
         // apenas llega, y también cuando el usuario cambia de área.
-        const map = L.map(container);
+        // Canvas: un solo <canvas> en vez de un <path> SVG por marcador/tramo
+        // de placa (medido: 2161 → 25 nodos DOM y zoom ~40% más barato).
+        const map = L.map(container, { preferCanvas: true });
         const initial = areaViewBounds(areaGeometryRef.current, regionRef.current);
         if (initial) {
           map.fitBounds(initial);
@@ -302,7 +312,7 @@ export function AdvancedSeismicMap({
               <p class="text-xs text-gray-600">${city.country}</p>
               <p class="text-xs">${popupLabels.population}: ${(city.population / 1000000).toFixed(1)}M</p>
             </div>
-          `)
+          `, POPUP_OPTIONS)
           .addTo(cityLayerGroup);
       });
 
@@ -455,7 +465,7 @@ export function AdvancedSeismicMap({
                   </p>
                   <p class="text-xs font-mono mt-1">${popupLabels.source}: ${evento.fuentes.join(', ').toUpperCase()}</p>
                 </div>
-              `)
+              `, POPUP_OPTIONS)
               .addTo(leafletMapRef.current);
 
             // Sincronización mapa→tabla es opcional/bonus (Decisión 3 de design.md);
@@ -470,7 +480,10 @@ export function AdvancedSeismicMap({
     }
     // `popupLabels` (por valor, memoizado) y `locale` regeneran los popups al
     // cambiar de idioma; `format` re-formatea la fecha en el locale nuevo.
-  }, [eventos, onEventClick, hiddenCategories, popupLabels, locale, format]);
+    // `mapInstance`: en `/` el reporte llega antes de que el import dinámico
+    // cree el mapa; sin esta dep los sismos no se dibujaban hasta la próxima
+    // actualización de datos (evento en vivo o polling de 30 s).
+  }, [mapInstance, eventos, onEventClick, hiddenCategories, popupLabels, locale, format]);
 
   // Cargar y renderizar límites de placas tectónicas (GeoJSON PB2002 vendorizado), estilizados por
   // tipo de contacto como el mapa Latest Earthquakes del USGS: los 73 tramos de subducción llevan
