@@ -2,14 +2,18 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { MessageSquarePlus, MoreHorizontal, Settings } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTheme } from 'next-themes';
+import { LogOut, MessageSquarePlus, Moon, MoreHorizontal, Settings, Sun } from 'lucide-react';
 
 import { FeedbackWidget } from '@/components/feedback/FeedbackWidget';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { PRIMARY_TAB_HREFS, useNavRoutes, type NavRoute } from '@/components/nav-routes';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useSidebar } from '@/components/ui/sidebar';
+import { UserAvatar } from '@/components/UserMenu';
+import { useAuth } from '@/hooks/use-auth';
 
 const TAB_CLASS =
   'flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] font-medium leading-tight text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:text-primary data-[active=true]:text-primary';
@@ -29,6 +33,13 @@ export function MobileTabBar() {
   const { isMobile } = useSidebar();
   const [moreOpen, setMoreOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // Lo que en escritorio está en el UserMenu del header (oculto < md).
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isDark = mounted && resolvedTheme === 'dark';
 
   const isPrimary = (route: NavRoute) =>
     (PRIMARY_TAB_HREFS as readonly string[]).includes(route.href);
@@ -81,6 +92,15 @@ export function MobileTabBar() {
           <SheetHeader className="pr-14">
             <SheetTitle>{t('more')}</SheetTitle>
           </SheetHeader>
+          {user && (
+            <div data-testid="more-user" className="mx-2 mb-1 flex items-center gap-3 rounded-md bg-muted/40 px-3 py-2">
+              <UserAvatar user={user} className="h-10 w-10" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">{user.name ?? user.email}</p>
+                {user.name && <p className="truncate text-xs text-muted-foreground">{user.email}</p>}
+              </div>
+            </div>
+          )}
           <ul className="flex flex-col gap-1 px-2 pb-2">
             {moreRoutes.map((route) => (
               <li key={route.href}>
@@ -125,6 +145,36 @@ export function MobileTabBar() {
                 {tFeedback('button')}
               </button>
             </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => setTheme(isDark ? 'light' : 'dark')}
+                className={SHEET_ROW_CLASS}
+              >
+                {isDark ? (
+                  <Sun className="h-5 w-5 shrink-0 text-severity-moderate" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
+                {isDark ? t('userMenu.lightMode') : t('userMenu.darkMode')}
+              </button>
+            </li>
+            {user && (
+              <li className="mt-1 border-t border-border pt-1">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMoreOpen(false);
+                    await logout();
+                    router.push('/login');
+                  }}
+                  className={`${SHEET_ROW_CLASS} text-destructive`}
+                >
+                  <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  {t('userMenu.logout')}
+                </button>
+              </li>
+            )}
           </ul>
         </SheetContent>
       </Sheet>

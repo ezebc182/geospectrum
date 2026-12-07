@@ -15,13 +15,7 @@ import { pickAlertEvent } from '@/lib/event-analysis';
 import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { getAlertIcon, getAlertSeverity, cn } from '@/lib/utils';
 import type { Alert, AlertType, SeismicEvent } from '@/lib/types';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 
 /** Orden de los chips de filtro — mismo orden en que suelen aparecer. El label
@@ -100,7 +94,7 @@ export function NotificationBell() {
     });
   };
   // Tocar una alerta abre la hoja de análisis de su sismo. El menú se cierra
-  // antes: un Dialog abierto dentro de un DropdownMenu pelea por el foco.
+  // antes: dos Dialogs abiertos a la vez pelean por el foco.
   const [menuOpen, setMenuOpen] = useState(false);
   const [analysis, setAnalysis] = useState<{ event: SeismicEvent; others: number } | null>(null);
   const eventos = data?.eventos ?? [];
@@ -110,8 +104,10 @@ export function NotificationBell() {
 
   return (
     <>
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-      <DropdownMenuTrigger
+    {/* Panel lateral derecho (pedido del usuario 2026-12-07), no un
+        dropdown: en un teléfono el menú flotante quedaba chico y tapado. */}
+    <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+      <SheetTrigger
         // Ancla del tour de onboarding (Decision 7 de email-invitations).
         data-tour-id="alerts-bell"
         aria-label={t('bellAria', { count: unreadCount })}
@@ -128,18 +124,17 @@ export function NotificationBell() {
             {unreadCount}
           </Badge>
         )}
-      </DropdownMenuTrigger>
+      </SheetTrigger>
 
-      <DropdownMenuContent
-        align="end"
-        collisionPadding={12}
-        // El z-[1100] que antes vivía acá como parche puntual hoy es el
-        // default de DropdownMenuContent (fix sistémico vs mapa Leaflet).
-        // En un teléfono de 360 px los 22rem fijos desbordaban el viewport.
-        className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto"
+      <SheetContent
+        side="right"
+        aria-describedby={undefined}
+        className="w-[min(24rem,90vw)] gap-0 overflow-y-auto pt-safe-top data-[side=right]:w-[min(24rem,90vw)]"
       >
-        <DropdownMenuLabel className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
-          <span>{t('activeAlerts')}</span>
+        <div className="flex items-center justify-between py-3 pl-4 pr-14 text-xs uppercase tracking-wider text-muted-foreground">
+          <SheetTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t('activeAlerts')}
+          </SheetTitle>
           <span className="flex items-center gap-2">
             {unreadCount > 0 && (
               <button
@@ -157,7 +152,7 @@ export function NotificationBell() {
               </Badge>
             )}
           </span>
-        </DropdownMenuLabel>
+        </div>
 
         {hasAlerts && (
           <div className="flex flex-wrap gap-1.5 px-2 pb-2 pt-1">
@@ -183,7 +178,7 @@ export function NotificationBell() {
           </div>
         )}
 
-        <DropdownMenuSeparator />
+        <hr className="border-border" />
 
         {!hasAlerts ? (
           <div className="px-2 py-6 text-center text-sm text-muted-foreground">
@@ -219,8 +214,8 @@ export function NotificationBell() {
             ))}
           </div>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </SheetContent>
+    </Sheet>
     <GlobeEventPanel
       evento={analysis?.event ?? null}
       othersCount={analysis?.others ?? 0}
