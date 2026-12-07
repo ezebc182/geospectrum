@@ -19,12 +19,14 @@ import { useTranslations } from 'next-intl';
 import {
   DndContext,
   closestCenter,
-  PointerSensor,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { SortableContext, arrayMove, rectSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { SortableSpectrogramCard } from '@/components/SortableSpectrogramCard';
 import { WallManager } from '@/components/WallManager';
 import {
@@ -152,7 +154,12 @@ function SpectrogramsLiveView() {
     };
   }, [placeQuery]);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  // Mismo criterio que WallBuilder: long-press táctil para no pelear con el scroll.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   useEffect(() => {
     const stored = loadStoredCities();
