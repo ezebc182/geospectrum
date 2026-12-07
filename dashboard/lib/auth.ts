@@ -51,6 +51,23 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
 }
 
 /**
+ * Site key pública de Cloudflare Turnstile para /login. La sirve el backend
+ * porque Vercel no ve las variables de Railway. `null` = verificación
+ * deshabilitada (o backend inalcanzable): el form funciona sin widget y, si
+ * el backend sí la exige, el login responde 403 con un mensaje claro.
+ */
+export async function getTurnstileSiteKey(): Promise<string | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/turnstile-config`);
+    if (!response.ok) return null;
+    const body = (await response.json()) as { site_key?: unknown };
+    return typeof body.site_key === 'string' && body.site_key ? body.site_key : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Login. Lanza en cualquier respuesta que no sea 200 (incluye 401 por
  * credenciales inválidas) — el caller (login page) decide cómo mostrar el
  * error genérico que ya devuelve el backend ("invalid credentials").
@@ -68,12 +85,18 @@ async function readErrorMessage(response: Response, fallback: string): Promise<s
  * necesita el status para mostrar copy distinto. El mensaje sigue siendo el
  * genérico del backend en el 401.
  */
-export async function login(email: string, password: string): Promise<LoginResult> {
+export async function login(
+  email: string,
+  password: string,
+  turnstileToken?: string,
+): Promise<LoginResult> {
   const response = await fetch(`${API_BASE_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(
+      turnstileToken ? { email, password, turnstile_token: turnstileToken } : { email, password },
+    ),
   });
 
   if (!response.ok) {

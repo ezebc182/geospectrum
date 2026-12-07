@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import Script from 'next/script';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Activity, LogIn } from 'lucide-react';
@@ -10,10 +11,35 @@ import { Activity, LogIn } from 'lucide-react';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ApiStatusError, login, verifyTotpLogin } from '@/lib/auth';
+import { ApiStatusError, getTurnstileSiteKey, login, verifyTotpLogin } from '@/lib/auth';
 import { resolveGoogleOAuthError } from '@/lib/login-errors';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
+const TURNSTILE_SCRIPT_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+type TurnstileApi = {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      action: string;
+      size: 'flexible';
+      theme: 'dark';
+      callback: (token: string) => void;
+      'expired-callback': () => void;
+      'error-callback': () => void;
+    },
+  ) => string;
+  reset: (widgetId: string) => void;
+  remove: (widgetId: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
 
 /**
  * Login con Google o con email + contraseña. El form de password se retiró
@@ -40,6 +66,7 @@ type FormErrorKey =
   | 'passwordErrors.invalidCredentials'
   | 'passwordErrors.invalidCode'
   | 'passwordErrors.tooManyAttempts'
+  | 'passwordErrors.turnstileFailed'
   | 'passwordErrors.generic'
   | 'oauthErrors.accountDeactivated';
 
@@ -73,6 +100,54 @@ function LoginPageContent() {
   const [needsCode, setNeedsCode] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
 
+  // Turnstile: sin site key (deshabilitado en el backend) no hay widget y el
+  // form se comporta como antes. El contenedor va en estado (callback ref)
+  // para que el efecto se re-ejecute cuando el form de password se vuelve a
+  // montar al salir del paso de 2FA.
+  const [turnstileSiteKey, setTurnstileSiteKey] = React.useState<string | null>(null);
+  const [turnstileReady, setTurnstileReady] = React.useState(false);
+  const [turnstileContainer, setTurnstileContainer] = React.useState<HTMLDivElement | null>(null);
+  const [turnstileToken, setTurnstileToken] = React.useState('');
+  const turnstileWidgetId = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void getTurnstileSiteKey().then((key) => {
+      if (!cancelled) setTurnstileSiteKey(key);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    const api = window.turnstile;
+    if (!turnstileSiteKey || !turnstileReady || !turnstileContainer || !api) return;
+    const widgetId = api.render(turnstileContainer, {
+      sitekey: turnstileSiteKey,
+      action: 'login',
+      size: 'flexible',
+      theme: 'dark',
+      callback: setTurnstileToken,
+      'expired-callback': () => setTurnstileToken(''),
+      'error-callback': () => setTurnstileToken(''),
+    });
+    turnstileWidgetId.current = widgetId;
+    return () => {
+      api.remove(widgetId);
+      turnstileWidgetId.current = null;
+      setTurnstileToken('');
+    };
+  }, [turnstileSiteKey, turnstileReady, turnstileContainer]);
+
+  /** Los tokens son de un solo uso: tras un intento fallido hay que pedir otro. */
+  function resetTurnstile() {
+    if (turnstileWidgetId.current !== null) {
+      window.turnstile?.reset(turnstileWidgetId.current);
+    }
+    setTurnstileToken('');
+  }
+
   const error =
     formErrorKey !== null
       ? t(formErrorKey)
@@ -82,6 +157,9 @@ function LoginPageContent() {
 
   function errorKeyFor(err: unknown, invalidKey: FormErrorKey): FormErrorKey {
     if (err instanceof ApiStatusError && err.status === 429) return 'passwordErrors.tooManyAttempts';
+    if (err instanceof ApiStatusError && err.status === 403 && err.message === 'turnstile failed') {
+      return 'passwordErrors.turnstileFailed';
+    }
     if (err instanceof ApiStatusError && err.status === 403) return 'oauthErrors.accountDeactivated';
     if (err instanceof ApiStatusError && err.status === 401) return invalidKey;
     return 'passwordErrors.generic';
@@ -93,7 +171,7 @@ function LoginPageContent() {
     setFormErrorKey(null);
     setSubmitting(true);
     try {
-      const result = await login(email, password);
+      const result = await login(email, password, turnstileToken || undefined);
       if (result.requiresTwoFactor) {
         setNeedsCode(true);
         setSubmitting(false);
@@ -103,6 +181,7 @@ function LoginPageContent() {
       window.location.href = '/';
     } catch (err: unknown) {
       setFormErrorKey(errorKeyFor(err, 'passwordErrors.invalidCredentials'));
+      resetTurnstile();
       setSubmitting(false);
     }
   }
@@ -267,11 +346,23 @@ function LoginPageContent() {
                     disabled={submitting}
                   />
                 </div>
+                {turnstileSiteKey && (
+                  <>
+                    <Script
+                      src={TURNSTILE_SCRIPT_SRC}
+                      strategy="afterInteractive"
+                      onReady={() => setTurnstileReady(true)}
+                    />
+                    {/* Alto reservado (el widget flexible mide 65 px) para que
+                        el botón no salte cuando el iframe aparece. */}
+                    <div ref={setTurnstileContainer} className="min-h-[65px] w-full" />
+                  </>
+                )}
                 <Button
                   type="submit"
                   variant="outline"
                   className="min-h-12 w-full text-base"
-                  disabled={submitting}
+                  disabled={submitting || (turnstileSiteKey !== null && !turnstileToken)}
                 >
                   {submitting ? t('signingIn') : t('signIn')}
                 </Button>

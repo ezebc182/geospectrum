@@ -74,7 +74,8 @@
       "invalidCredentials": "Incorrect email or password.",
       "invalidCode": "Invalid code. Check your authenticator app code or backup code.",
       "tooManyAttempts": "Too many failed attempts. Wait 15 minutes and try again.",
-      "generic": "Could not sign in. Try again in a few minutes."
+      "generic": "Could not sign in. Try again in a few minutes.",
+      "turnstileFailed": "We couldn't verify you're not a robot. Complete the challenge and try again."
     }
   },
   "dashboard": {
