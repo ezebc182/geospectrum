@@ -31,7 +31,7 @@ export function SpectronetWall({
       {wall.layout.columns.map((column, ci) => (
         <div key={ci} className="flex flex-col gap-2 overflow-hidden">
           {column.groups.map((group) => (
-            <div key={group.title}>
+            <div key={group.key ?? group.title}>
               <div className="border-b border-gray-700 bg-black px-1 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
                 {group.title}
               </div>

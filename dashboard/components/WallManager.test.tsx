@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 // El hook useToast exige el provider: montar un componente que notifica
 // sin él tira a propósito, para que el fallo se vea en el test y no en prod.
 import { ToastProvider } from '@/components/ui/toast';
-import { SWRConfig } from 'swr';
+import { SWRConfig, useSWRConfig, type ScopedMutator } from 'swr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import es from '@/messages/es.json';
 import { ApiStatusError } from '@/lib/auth';
@@ -36,11 +36,20 @@ vi.mock('./SpectronetWall', () => ({
   ),
 }));
 
+/** Expone el `mutate` del cache aislado del test para forzar revalidaciones
+ * de SWR desde afuera (lo que hace SWR al volver el foco o con un mutate()). */
+let swrMutate: ScopedMutator;
+function SwrHandle() {
+  swrMutate = useSWRConfig().mutate;
+  return null;
+}
+
 function renderManager() {
   render(
     <NextIntlClientProvider locale="es-AR" messages={es}>
       <ToastProvider>
         <SWRConfig value={{ provider: () => new Map() }}>
+        <SwrHandle />
         <WallManager />
       </SWRConfig>
     </ToastProvider>
@@ -270,5 +279,144 @@ describe('WallManager', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('Tokyo');
     expect(rows[0].textContent).not.toContain('MAJO');
+  });
+
+  // --- autoguardado + anti-pisado (muro-dnd-autoguardado, Fase 2) ---------
+  const WALL = { id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' };
+  // El autoguardado usa debounce real de 800 ms: el timeout por defecto de
+  // waitFor (1 s) queda justo.
+  const SLOW = { timeout: 3000 };
+
+  /** Promesa controlable: el test decide cuándo responde el PUT. */
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
+  const columnCount = () => screen.getAllByRole('button', { name: 'Quitar columna' }).length;
+  const addColumn = () => fireEvent.click(screen.getByRole('button', { name: /Agregar columna/ }));
+  const autosaveStatus = () => screen.getByTestId('autosave-status');
+  const putLayout = (call: number) =>
+    (wallsMock.updateWall.mock.calls[call][1] as { layout: typeof LAYOUT }).layout;
+
+  async function openAndes(walls: unknown[] = [WALL]) {
+    arrange(walls);
+    renderManager();
+    await waitFor(() => expect(screen.getByText('Andes')).toBeTruthy());
+    fireEvent.click(screen.getByText('Andes'));
+    await waitFor(() =>
+      expect((screen.getByPlaceholderText('Mi muro') as HTMLInputElement).value).toBe('Andes')
+    );
+  }
+
+  it('anti-pisado: un cambio hecho con un PUT en vuelo sobrevive a la respuesta y a la revalidación', async () => {
+    const first = deferred<unknown>();
+    wallsMock.updateWall.mockReturnValueOnce(first.promise);
+    await openAndes();
+    expect(columnCount()).toBe(1);
+
+    addColumn(); // L1: 2 columnas
+    await waitFor(() => expect(wallsMock.updateWall).toHaveBeenCalledTimes(1), SLOW);
+    addColumn(); // L2: 3 columnas, con el PUT de L1 todavía en vuelo
+    expect(columnCount()).toBe(3);
+
+    wallsMock.updateWall.mockResolvedValue({ ...WALL, layout: putLayout(0) });
+    first.resolve({ ...WALL, layout: putLayout(0) });
+    // La lista del servidor sigue devolviendo el layout VIEJO (1 columna).
+    await act(async () => {
+      await swrMutate('walls-list');
+    });
+    expect(columnCount()).toBe(3);
+
+    await waitFor(() => expect(wallsMock.updateWall).toHaveBeenCalledTimes(2), SLOW);
+    expect(putLayout(1).columns).toHaveLength(3);
+    expect(columnCount()).toBe(3);
+  });
+
+  it('cambiar de muro SÍ carga el layout del servidor', async () => {
+    const two = { ...WALL, id: 'w2', name: 'Pacífico', layout: { ...LAYOUT, columns: [...LAYOUT.columns, { groups: [] }] } };
+    await openAndes([WALL, two]);
+    expect(columnCount()).toBe(1);
+    fireEvent.click(screen.getByText('Pacífico'));
+    await waitFor(() => expect(columnCount()).toBe(2));
+    expect(wallsMock.updateWall).not.toHaveBeenCalled();
+  });
+
+  it('crear un muro nuevo no re-siembra el editor con la respuesta', async () => {
+    arrange([]);
+    wallsMock.createWall.mockResolvedValue({ ...WALL, id: 'w9', name: 'Nuevo' });
+    renderManager();
+    await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalled());
+    addColumn();
+    fireEvent.change(screen.getByPlaceholderText('Mi muro'), { target: { value: 'Nuevo' } });
+    // Tras crear, la lista revalidada trae el muro con el layout del server (1 col).
+    wallsMock.listWalls.mockResolvedValue([{ ...WALL, id: 'w9', name: 'Nuevo' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(wallsMock.createWall).toHaveBeenCalled());
+    await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalledTimes(2));
+    expect(columnCount()).toBe(2);
+  });
+
+  it('el autoguardado manda el nombre confirmado, no el borrador, y sin keys de grupo', async () => {
+    wallsMock.updateWall.mockResolvedValue(WALL);
+    await openAndes();
+    fireEvent.change(screen.getByPlaceholderText('Mi muro'), { target: { value: 'Borrador' } });
+    addColumn();
+    await waitFor(() => expect(wallsMock.updateWall).toHaveBeenCalledTimes(1), SLOW);
+    const [id, payload] = wallsMock.updateWall.mock.calls[0] as [string, { name: string; layout: typeof LAYOUT }];
+    expect(id).toBe('w1');
+    expect(payload.name).toBe('Andes');
+    const groups = payload.layout.columns.flatMap((c) => c.groups);
+    expect(groups).toHaveLength(1);
+    for (const g of groups) expect(g).not.toHaveProperty('key');
+  });
+
+  it('Guardar en un muro existente solo se habilita para renombrar', async () => {
+    await openAndes();
+    const save = () => screen.getByRole('button', { name: 'Guardar' }) as HTMLButtonElement;
+    expect(save().disabled).toBe(true);
+    fireEvent.change(screen.getByPlaceholderText('Mi muro'), { target: { value: 'Andes 2' } });
+    expect(save().disabled).toBe(false);
+  });
+
+  it('indicador: Guardando… → Guardado, y un cambio nuevo saca el "Guardado"', async () => {
+    const put = deferred<unknown>();
+    wallsMock.updateWall.mockReturnValueOnce(put.promise);
+    await openAndes();
+    expect(autosaveStatus().getAttribute('aria-live')).toBe('polite');
+    addColumn();
+    await waitFor(() => expect(autosaveStatus().textContent).toBe('Guardando…'));
+    await waitFor(() => expect(wallsMock.updateWall).toHaveBeenCalledTimes(1), SLOW);
+    put.resolve(WALL);
+    await waitFor(() => expect(autosaveStatus().textContent).toBe('Guardado'));
+    wallsMock.updateWall.mockReturnValue(deferred<unknown>().promise);
+    addColumn();
+    await waitFor(() => expect(autosaveStatus().textContent).not.toContain('Guardado'));
+  });
+
+  it('500 ⇒ "No se guardó" con el cambio en pantalla; Reintentar ⇒ Guardado', async () => {
+    wallsMock.updateWall.mockRejectedValueOnce(new ApiStatusError(500, 'boom'));
+    await openAndes();
+    addColumn();
+    await waitFor(() => expect(autosaveStatus().textContent).toContain('No se guardó'), SLOW);
+    expect(columnCount()).toBe(2);
+    wallsMock.updateWall.mockResolvedValueOnce(WALL);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(autosaveStatus().textContent).toBe('Guardado'));
+    expect(putLayout(1).columns).toHaveLength(2);
+  });
+
+  it('404 ⇒ "Este muro ya no existe" y nunca crea uno nuevo', async () => {
+    wallsMock.updateWall.mockRejectedValueOnce(new ApiStatusError(404, 'gone'));
+    await openAndes();
+    addColumn();
+    await waitFor(() => expect(autosaveStatus().textContent).toBe('Este muro ya no existe'), SLOW);
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+    expect(columnCount()).toBe(2);
   });
 });

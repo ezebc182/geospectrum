@@ -40,8 +40,9 @@ export async function createWall(payload: WallPayload): Promise<Wall | null> {
   return request<Wall>('/walls', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export async function updateWall(id: string, payload: WallPayload): Promise<Wall | null> {
-  return request<Wall>(`/walls/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+/** `init` permite pasar `keepalive` para el flush del autoguardado al salir. */
+export async function updateWall(id: string, payload: WallPayload, init?: RequestInit): Promise<Wall | null> {
+  return request<Wall>(`/walls/${id}`, { ...init, method: 'PUT', body: JSON.stringify(payload) });
 }
 
 /** Borra un muro. Devuelve `true` si el backend confirmó el borrado (204) y

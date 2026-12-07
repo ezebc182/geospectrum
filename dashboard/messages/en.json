@@ -426,7 +426,10 @@
         "needSession": "Sign in to save walls",
         "preview": "Preview",
         "wallsTitle": "My walls",
-        "deleted": "Wall deleted."
+        "deleted": "Wall deleted.",
+        "autosaveError": "Not saved",
+        "autosaveRetry": "Retry",
+        "wallGone": "This wall no longer exists"
       }
     }
   },

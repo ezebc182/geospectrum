@@ -426,7 +426,10 @@
         "needSession": "Iniciá sesión para guardar muros",
         "preview": "Vista previa",
         "wallsTitle": "Mis muros",
-        "deleted": "Muro eliminado."
+        "deleted": "Muro eliminado.",
+        "autosaveError": "No se guardó",
+        "autosaveRetry": "Reintentar",
+        "wallGone": "Este muro ya no existe"
       }
     }
   },
