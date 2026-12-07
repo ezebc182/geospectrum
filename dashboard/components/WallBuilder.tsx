@@ -44,6 +44,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 import type { WallChannel, WallLayout } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -133,6 +135,9 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
   const [dragging, setDragging] = useState<WallDragData | null>(null);
   const [hintVisible, setHintVisible] = useState(false);
   const reducedMotion = useReducedMotion();
+  // Solo decide hoja vs. dropdown de los menús de acciones; el layout es CSS
+  // (el hook arranca en false y un layout por JS parpadearía al hidratar).
+  const mobile = useIsMobile();
 
   // Se lee en un efecto (no en el render) para no romper la hidratación; Safari
   // privado/cuota tiran ⇒ se muestra igual.
@@ -173,7 +178,8 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
     );
   }, [catalog, search]);
 
-  const activeGroupExists = Boolean(layout.columns[active.col]?.groups[active.group]);
+  const activeGroup = layout.columns[active.col]?.groups[active.group];
+  const activeGroupExists = Boolean(activeGroup);
 
   /** Nombre legible de un nodo dnd-kit para los anuncios y el overlay. */
   const nameOf = (raw: unknown): string => {
@@ -222,6 +228,19 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
     column.groups.map((group, gi) => ({ col: ci, group: gi, label: t('groupTarget', { number: ci + 1, title: group.title }) }))
   );
 
+  const catalogProps = {
+    search,
+    onSearch: setSearch,
+    items: filtered,
+    layout,
+    canAdd: activeGroupExists,
+    // Solo {channel, label} se persiste: station/isLive son del catálogo del
+    // armador, meterlos en el layout guardaría frescura vieja como si fuera
+    // parte del muro.
+    onAdd: (ch: CatalogItem) =>
+      onChange(addChannel(layout, active.col, active.group, { channel: ch.channel, label: ch.label })),
+  };
+
   return (
     <DndContext
       sensors={sensors}
@@ -245,64 +264,32 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
           </button>
         </div>
       )}
-    <div className="flex gap-4">
-      {/* Catálogo */}
-      <div className="w-64 shrink-0 rounded-md border border-border p-2">
+    <div className="flex flex-col gap-4 md:flex-row">
+      {/* Catálogo: inline desde md; en móvil, detrás de un botón que abre una hoja inferior */}
+      <div className="hidden w-64 shrink-0 rounded-md border border-border p-2 md:block">
         <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
           {t('catalogTitle')}
         </div>
-        <input
-          className="mb-2 w-full rounded border border-border bg-background px-2 py-1 text-sm"
-          placeholder={t('searchPlaceholder')}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <ul className="max-h-80 space-y-1 overflow-y-auto" data-testid="wall-catalog">
-          {filtered.map((ch, i) => {
-            const present = hasChannel(layout, ch.channel);
-            return (
-              // El canal solo NO es único en el catálogo crudo (estaciones
-              // compartidas entre ciudades): el índice blinda la key aunque
-              // aguas arriba se cuele otro duplicado.
-              <li key={`${ch.channel}:${i}`} className="flex items-center justify-between gap-2 text-sm">
-                <span className="truncate" title={ch.channel}>
-                  <span
-                    aria-hidden
-                    title={ch.isLive ? t('channelLive') : t('channelSilent')}
-                    className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${
-                      ch.isLive ? 'bg-teal-500' : 'bg-muted-foreground/50'
-                    }`}
-                  />
-                  {ch.label}
-                  <span className="ml-1 font-mono text-[10px] text-muted-foreground">{ch.channel}</span>
-                </span>
-                <button
-                  type="button"
-                  className="rounded border border-border px-1.5 py-0.5 text-xs disabled:opacity-40"
-                  disabled={present || !activeGroupExists}
-                  title={present ? t('alreadyInWall') : t('add')}
-                  // Solo {channel, label} se persiste: station/isLive son del
-                  // catálogo del armador, meterlos en el layout guardaría
-                  // frescura vieja como si fuera parte del muro.
-                  onClick={() =>
-                    onChange(
-                      addChannel(layout, active.col, active.group, {
-                        channel: ch.channel,
-                        label: ch.label,
-                      })
-                    )
-                  }
-                >
-                  {t('add')}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <CatalogPanel {...catalogProps} listClassName="max-h-80 overflow-y-auto" />
       </div>
+      <Sheet>
+        <SheetTrigger asChild>
+          <button
+            type="button"
+            disabled={!activeGroupExists}
+            className="flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-40 md:hidden"
+          >
+            <Plus className="h-4 w-4" /> {t('addChannelsTo', { group: activeGroup?.title ?? '' })}
+          </button>
+        </SheetTrigger>
+        <BottomSheet title={t('catalogTitle')}>
+          <CatalogPanel {...catalogProps} />
+        </BottomSheet>
+      </Sheet>
 
       {/* Estructura del muro */}
-      <div className="flex flex-1 gap-4 overflow-x-auto pb-2 md:gap-6">
+      {/* Carrusel: una columna por vista a 360 px; min-w-0 evita que la página scrollee en horizontal */}
+      <div className="flex min-w-0 flex-1 snap-x snap-mandatory gap-4 overflow-x-auto pb-2 md:gap-6">
         {layout.columns.map((column, ci) => (
           <BuilderColumn
             key={ci}
@@ -351,6 +338,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
                   }
                   actions={
                     <MoreActions
+                      mobile={mobile}
                       label={t('moreActions')}
                       items={[
                         { label: t('moveUp'), onSelect: () => onChange(moveGroup(layout, ci, gi, -1)) },
@@ -361,6 +349,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
                   }
                   footer={
                     <MoveToMenu
+                      mobile={mobile}
                       label={t('moveGroupTo')}
                       withText
                       targets={layout.columns.map((_, c) => ({ key: String(c), label: t('column', { number: c + 1 }), current: c === ci }))}
@@ -383,6 +372,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
                     >
                       <span className="min-w-0 flex-1 truncate" title={ch.channel}>{ch.label}</span>
                       <MoveToMenu
+                        mobile={mobile}
                         label={t('moveTo')}
                         targets={groupTargets.map((g) => ({
                           key: `${g.col}:${g.group}`,
@@ -401,6 +391,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
                         }}
                       />
                       <MoreActions
+                        mobile={mobile}
                         label={t('moreActions')}
                         items={[
                           { label: t('moveUp'), onSelect: () => onChange(moveChannel(layout, ci, gi, chi, -1)) },
@@ -417,7 +408,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
         ))}
         <button
           type="button"
-          className="min-h-11 shrink-0 self-start rounded-md border border-dashed border-border px-3 text-xs text-muted-foreground hover:bg-muted"
+          className="min-h-11 shrink-0 snap-start self-start rounded-md border border-dashed border-border px-3 text-xs text-muted-foreground hover:bg-muted"
           onClick={() => onChange(addColumn(layout))}
         >
           <span className="flex items-center gap-1"><Plus className="h-3.5 w-3.5" /> {t('addColumn')}</span>
@@ -471,7 +462,7 @@ function BuilderColumn({
     <section
       ref={setNodeRef}
       aria-label={title}
-      className={cn('w-64 shrink-0 space-y-4 rounded-lg border border-border p-3', targetClasses(accepts(active, data), isOver))}
+      className={cn('w-[85vw] max-w-xs shrink-0 snap-start space-y-4 rounded-lg md:w-64 border border-border p-3', targetClasses(accepts(active, data), isOver))}
     >
       <header className="flex items-center justify-between gap-2">
         <div>
@@ -649,29 +640,47 @@ function MoveToMenu({
   targets,
   onPick,
   withText = false,
+  mobile,
 }: {
   label: string;
   targets: { key: string; label: string; current: boolean }[];
   onPick: (key: string) => void;
   withText?: boolean;
+  mobile: boolean;
 }) {
+  const trigger = (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(
+        TAP,
+        'shrink-0 gap-1.5 text-muted-foreground hover:bg-muted hover:text-foreground',
+        withText && 'w-full border border-border px-3 text-xs'
+      )}
+    >
+      <ArrowRightLeft className="h-4 w-4" />
+      {withText && <span>{label}</span>}
+    </button>
+  );
+  if (mobile) {
+    return (
+      <SheetMenu
+        label={label}
+        trigger={trigger}
+        options={targets.map((target) => ({
+          key: target.key,
+          label: target.label,
+          disabled: target.current,
+          checked: target.current,
+          onSelect: () => onPick(target.key),
+        }))}
+      />
+    );
+  }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          title={label}
-          className={cn(
-            TAP,
-            'shrink-0 gap-1.5 text-muted-foreground hover:bg-muted hover:text-foreground',
-            withText && 'w-full border border-border px-3 text-xs'
-          )}
-        >
-          <ArrowRightLeft className="h-4 w-4" />
-          {withText && <span>{label}</span>}
-        </button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -690,22 +699,28 @@ function MoveToMenu({
 function MoreActions({
   label,
   items,
+  mobile,
 }: {
   label: string;
   items: { label: string; onSelect: () => void; destructive?: boolean }[];
+  mobile: boolean;
 }) {
+  const trigger = (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(TAP, 'shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground')}
+    >
+      <MoreHorizontal className="h-4 w-4" />
+    </button>
+  );
+  if (mobile) {
+    return <SheetMenu label={label} trigger={trigger} options={items.map((item) => ({ key: item.label, ...item }))} />;
+  }
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          title={label}
-          className={cn(TAP, 'shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground')}
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {items.map((item) => (
           <DropdownMenuItem
@@ -719,5 +734,130 @@ function MoreActions({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Hoja inferior del armador: título, contenido con scroll propio y "Cerrar" de 44 px (Escape lo da Radix). */
+function BottomSheet({ title, children }: { title: string; children: ReactNode }) {
+  const t = useTranslations('charts.spectrogramsPage.wall');
+  return (
+    <SheetContent
+      side="bottom"
+      showCloseButton={false}
+      aria-describedby={undefined}
+      className="max-h-[80dvh] gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+    >
+      <SheetTitle>{title}</SheetTitle>
+      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      <SheetClose asChild>
+        <button type="button" className="min-h-11 shrink-0 rounded-md border border-border text-sm font-medium hover:bg-muted">
+          {t('closeSheet')}
+        </button>
+      </SheetClose>
+    </SheetContent>
+  );
+}
+
+/** Versión móvil de "Mover a…" / "Más acciones": las mismas opciones como botones de 44 px en hoja. */
+function SheetMenu({
+  label,
+  trigger,
+  options,
+}: {
+  label: string;
+  trigger: ReactNode;
+  options: { key: string; label: string; onSelect: () => void; disabled?: boolean; checked?: boolean; destructive?: boolean }[];
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>{trigger}</SheetTrigger>
+      <BottomSheet title={label}>
+        <ul className="space-y-1">
+          {options.map((option) => (
+            <li key={option.key}>
+              <button
+                type="button"
+                disabled={option.disabled}
+                className={cn(
+                  'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-left text-sm hover:bg-muted disabled:opacity-50',
+                  option.destructive && 'text-destructive'
+                )}
+                onClick={() => {
+                  setOpen(false);
+                  option.onSelect();
+                }}
+              >
+                <span className="flex-1">{option.label}</span>
+                {option.checked && <Check aria-hidden="true" className="h-4 w-4" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BottomSheet>
+    </Sheet>
+  );
+}
+
+/** Catálogo con búsqueda: el mismo markup inline (md+) y dentro de la hoja (móvil). */
+function CatalogPanel({
+  search,
+  onSearch,
+  items,
+  layout,
+  canAdd,
+  onAdd,
+  listClassName,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+  items: CatalogItem[];
+  layout: WallLayout;
+  canAdd: boolean;
+  onAdd: (ch: CatalogItem) => void;
+  listClassName?: string;
+}) {
+  const t = useTranslations('charts.spectrogramsPage.wall');
+  return (
+    <>
+      <input
+        className="mb-2 min-h-11 w-full rounded border border-border bg-background px-2 py-1 text-sm [@media(pointer:fine)]:min-h-8"
+        placeholder={t('searchPlaceholder')}
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+      />
+      <ul className={cn('space-y-1', listClassName)} data-testid="wall-catalog">
+        {items.map((ch, i) => {
+          const present = hasChannel(layout, ch.channel);
+          return (
+            // El canal solo NO es único en el catálogo crudo (estaciones
+            // compartidas entre ciudades): el índice blinda la key aunque
+            // aguas arriba se cuele otro duplicado.
+            <li key={`${ch.channel}:${i}`} className="flex items-center justify-between gap-2 text-sm">
+              <span className="truncate" title={ch.channel}>
+                <span
+                  aria-hidden
+                  title={ch.isLive ? t('channelLive') : t('channelSilent')}
+                  className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${
+                    ch.isLive ? 'bg-teal-500' : 'bg-muted-foreground/50'
+                  }`}
+                />
+                {ch.label}
+                <span className="ml-1 font-mono text-[10px] text-muted-foreground">{ch.channel}</span>
+              </span>
+              <button
+                type="button"
+                className={cn(TAP, 'shrink-0 border border-border px-3 text-xs disabled:opacity-40')}
+                disabled={present || !canAdd}
+                title={present ? t('alreadyInWall') : t('add')}
+                onClick={() => onAdd(ch)}
+              >
+                {t('add')}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

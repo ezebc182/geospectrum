@@ -30,6 +30,8 @@ const { wallsMock, apiMock } = vi.hoisted(() => ({
 
 vi.mock('@/lib/walls', () => wallsMock);
 vi.mock('@/lib/api', () => ({ seismicAPI: apiMock }));
+// WallBuilder usa useIsMobile (hoja vs. dropdown) y jsdom no trae matchMedia: escritorio.
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('./SpectronetWall', () => ({
   SpectronetWall: ({ wall }: { wall: { name: string } }) => (
     <div data-testid="preview-wall">{wall.name}</div>

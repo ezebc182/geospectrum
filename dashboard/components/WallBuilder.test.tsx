@@ -6,6 +6,11 @@ import type { WallLayout } from '@/lib/types';
 import { MAX_WALL_TEXT_LEN } from '@/lib/wall-editor';
 import { WallBuilder } from './WallBuilder';
 
+// jsdom no trae matchMedia: el hook real rompería. Escritorio por defecto;
+// los tests de móvil lo prenden. Función estable (lección mock-de-router-inestable).
+const viewport = vi.hoisted(() => ({ mobile: false }));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => viewport.mobile }));
+
 const TOKYO = { channel: 'IU.MAJO.00.BHZ', label: 'Tokyo' };
 const LIMA = { channel: 'II.NNA.00.BHZ', label: 'Lima' };
 
@@ -66,6 +71,7 @@ const THREE_COLUMNS: WallLayout = {
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
+  viewport.mobile = false;
   cleanup();
   vi.restoreAllMocks();
 });
@@ -403,6 +409,90 @@ describe('WallBuilder', () => {
       expect(screen.getByText(W.dndHint)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: W.dndHintDismiss }));
       expect(screen.queryByText(W.dndHint)).toBeNull();
+    });
+  });
+
+  describe('móvil (useIsMobile = true)', () => {
+    beforeEach(() => {
+      viewport.mobile = true;
+    });
+
+    it('"Agregar canales (a: ASIA)" abre el catálogo en hoja y agregar cae en el grupo activo', () => {
+      const onChange = renderBuilder();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Agregar canales (a: ASIA)' }));
+      const sheet = screen.getByRole('dialog');
+      const limaRow = within(within(sheet).getByTestId('wall-catalog')).getByText('Lima').closest('li')!;
+      fireEvent.click(within(limaRow).getByRole('button', { name: W.add }));
+      expect((onChange.mock.calls[0][0] as WallLayout).columns[0].groups[0].channels).toEqual([TOKYO, LIMA]);
+    });
+
+    it('"Mover a…" abre una hoja (no un menú): destino actual deshabilitado, elegir mueve y cierra', () => {
+      const onChange = renderBuilder(THREE_COLUMNS);
+      const row = screen.getByText('Santiago').closest('[data-testid="builder-channel-row"]') as HTMLElement;
+      fireEvent.click(within(row).getByRole('button', { name: W.moveTo }));
+      expect(screen.queryByRole('menu')).toBeNull();
+      const sheet = screen.getByRole('dialog', { name: W.moveTo });
+      expect((within(sheet).getByRole('button', { name: 'Columna 1 · ANDES' }) as HTMLButtonElement).disabled).toBe(true);
+      const target = within(sheet).getByRole('button', { name: 'Columna 3 · PACÍFICO' });
+      expect(target.className).toContain('min-h-11');
+      fireEvent.click(target);
+      const next = onChange.mock.calls[0][0] as WallLayout;
+      expect(next.columns[0].groups[0].channels).toEqual([C2]);
+      expect(next.columns[2].groups[0].channels).toEqual([P1, C1]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('"Más acciones" abre una hoja con Subir/Bajar/Quitar; Escape y "Cerrar" la cierran', () => {
+      const onChange = renderBuilder(THREE_COLUMNS);
+      const row = screen.getByText('Santiago').closest('[data-testid="builder-channel-row"]') as HTMLElement;
+      const trigger = within(row).getByRole('button', { name: W.moreActions });
+      fireEvent.click(trigger);
+      let sheet = screen.getByRole('dialog', { name: W.moreActions });
+      fireEvent.keyDown(sheet, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(trigger);
+      sheet = screen.getByRole('dialog', { name: W.moreActions });
+      fireEvent.click(within(sheet).getByRole('button', { name: W.closeSheet }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(trigger);
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: W.moveDown }));
+      expect((onChange.mock.calls[0][0] as WallLayout).columns[0].groups[0].channels).toEqual([C2, C1]);
+    });
+
+    it('asa y "Mover a…" siguen visibles en cada fila', () => {
+      renderBuilder(THREE_COLUMNS);
+      for (const row of screen.getAllByTestId('builder-channel-row')) {
+        expect(within(row).getByRole('button', { name: /^Arrastrar / })).toBeTruthy();
+        expect(within(row).getByRole('button', { name: W.moveTo })).toBeTruthy();
+      }
+    });
+  });
+
+  describe('mobile-first (lo que jsdom sí puede afirmar: clases declaradas)', () => {
+    it('asa, "Mover a…", "Más acciones", "Agregar" y "Entendido" declaran 44 px', () => {
+      renderBuilder();
+      const row = screen.getAllByTestId('builder-channel-row')[0];
+      const limaRow = within(screen.getByTestId('wall-catalog')).getByText('Lima').closest('li')!;
+      for (const el of [
+        within(row).getByRole('button', { name: 'Arrastrar Tokyo' }),
+        within(row).getByRole('button', { name: W.moveTo }),
+        within(row).getByRole('button', { name: W.moreActions }),
+        within(limaRow).getByRole('button', { name: W.add }),
+        screen.getByRole('button', { name: W.dndHintDismiss }),
+      ]) {
+        expect(el.className).toContain('min-h-11');
+      }
+    });
+
+    it('catálogo inline solo desde md y botón de hoja solo en móvil; columnas en carrusel con snap', () => {
+      renderBuilder(THREE_COLUMNS);
+      expect(screen.getByTestId('wall-catalog').closest('.hidden.md\\:block')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Agregar canales (a: ANDES)' }).className).toContain('md:hidden');
+      const column = screen.getByRole('region', { name: 'Columna 1' });
+      for (const cls of ['w-[85vw]', 'shrink-0', 'snap-start', 'md:w-64']) expect(column.className).toContain(cls);
+      expect(column.parentElement!.className).toContain('snap-x');
+      expect(column.parentElement!.className).toContain('snap-mandatory');
     });
   });
 });

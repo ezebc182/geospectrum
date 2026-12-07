@@ -438,6 +438,8 @@
         "groupTarget": "Columna {number} · {title}",
         "dndHint": "Arrastre los grupos y canales desde el asa para reordenarlos o moverlos de columna. También puede usar «Mover a…».",
         "dndHintDismiss": "Entendido",
+        "addChannelsTo": "Agregar canales (a: {group})",
+        "closeSheet": "Cerrar",
         "dndStart": "Tomó {name}.",
         "dndOver": "{name} está sobre {target}.",
         "dndOverNone": "{name} no está sobre ningún destino.",

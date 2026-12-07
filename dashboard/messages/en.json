@@ -438,6 +438,8 @@
         "groupTarget": "Column {number} · {title}",
         "dndHint": "Drag groups and channels by their handle to reorder them or move them to another column. You can also use “Move to…”.",
         "dndHintDismiss": "Got it",
+        "addChannelsTo": "Add channels (to: {group})",
+        "closeSheet": "Close",
         "dndStart": "Picked up {name}.",
         "dndOver": "{name} is over {target}.",
         "dndOverNone": "{name} is not over a drop target.",
