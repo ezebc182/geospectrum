@@ -105,4 +105,12 @@ describe('StationQuickSearch — target táctil (F1 de app-mobile-first)', () =>
       'justify-center',
     );
   });
+
+  it('no se encoge en el header de 360 px (medía 34 px de ancho en prod)', async () => {
+    renderQuickSearch();
+    await act(async () => {});
+    // El grupo izquierdo del header es min-w-0 flex-1: sin shrink-0 el área
+    // larga le come el ancho al trigger.
+    expect(screen.getByLabelText('Buscar estación para navegar')).toHaveClass('shrink-0');
+  });
 });

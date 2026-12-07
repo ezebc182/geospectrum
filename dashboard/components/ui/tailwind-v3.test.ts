@@ -150,6 +150,13 @@ describe('CSS compilado con el tailwind.config.ts real', () => {
     expect(block![1]).toMatch(/bottom:\s*calc\(var\(--tabbar-h\)[^;]*!important/);
   });
 
+  it('el zoom de Leaflet mide 44 px con puntero táctil (F4, D25; medía 30)', () => {
+    const block = css.match(/@media \(pointer: coarse\)\s*\{([^@]*leaflet-control-zoom[^@]*)\}/);
+    expect(block, 'regla de zoom dentro de pointer: coarse').not.toBeNull();
+    expect(block![1]).toMatch(/width:\s*44px/);
+    expect(block![1]).toMatch(/height:\s*44px/);
+  });
+
   it('no queda el import de tw-animate-css (v4, inerte)', () => {
     expect(has('tw-animate-css')).toBe(false);
   });

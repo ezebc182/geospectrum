@@ -150,6 +150,10 @@
       "page": "Página {current} de {total}",
       "previous": "Página anterior",
       "next": "Página siguiente"
+    },
+    "chips": {
+      "minMagnitude": "M ≥ {value}",
+      "maxMagnitude": "M ≤ {value}"
     }
   },
   "filters": {
@@ -250,7 +254,8 @@
       "reviewed": "Revisado",
       "preliminary": "Preliminar",
       "source": "Fuente"
-    }
+    },
+    "magnitudeLegend": "Magnitud"
   },
   "globe": {
     "loadingGlobe": "Cargando globo…",

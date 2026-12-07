@@ -59,12 +59,12 @@ describe('EventsTable — paginación', () => {
      * quede claro qué cambia al activar la prop.
      */
     renderTable({ eventos: buildEvents(120) });
-    expect(screen.getAllByRole('row')).toHaveLength(120);
+    expect(screen.getAllByRole('listitem')).toHaveLength(120);
   });
 
   it('con `paginated` corta de a pageSize', () => {
     renderTable({ eventos: buildEvents(120), paginated: true, pageSize: 50 });
-    expect(screen.getAllByRole('row')).toHaveLength(50);
+    expect(screen.getAllByRole('listitem')).toHaveLength(50);
   });
 
   it('el pie informa el rango y el total', () => {
@@ -90,7 +90,7 @@ describe('EventsTable — paginación', () => {
     fireEvent.click(next);
 
     expect(screen.getByText('101-120 de 120')).toBeTruthy();
-    expect(screen.getAllByRole('row')).toHaveLength(20);
+    expect(screen.getAllByRole('listitem')).toHaveLength(20);
   });
 
   it('en la primera página "anterior" está deshabilitado', () => {
@@ -133,7 +133,7 @@ describe('EventsTable — paginación', () => {
 describe('EventsTable — `limit` no se rompió', () => {
   it('sigue cortando a los N primeros', () => {
     renderTable({ eventos: buildEvents(120), limit: 10 });
-    expect(screen.getAllByRole('row')).toHaveLength(10);
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
   });
 
   it('mantiene su pie "Mostrando N de M"', () => {
@@ -148,7 +148,7 @@ describe('EventsTable — `limit` no se rompió', () => {
      */
     renderTable({ eventos: buildEvents(120), limit: 10, paginated: true, pageSize: 50 });
 
-    expect(screen.getAllByRole('row')).toHaveLength(50);
+    expect(screen.getAllByRole('listitem')).toHaveLength(50);
     expect(screen.queryByText('Mostrando 10 de 120 eventos')).toBeNull();
   });
 });

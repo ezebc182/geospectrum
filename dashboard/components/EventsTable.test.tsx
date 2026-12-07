@@ -50,7 +50,7 @@ describe('EventsTable — sincronización tabla→mapa (onRowClick)', () => {
 
     renderTable(<EventsTable eventos={eventos} onRowClick={onRowClick} />);
 
-    const row = screen.getByText('Buenos Aires, Argentina').closest('[role="row"]');
+    const row = screen.getByText('Buenos Aires, Argentina').closest('[data-event-row]');
     expect(row).not.toBeNull();
     fireEvent.click(row!);
 
@@ -62,7 +62,7 @@ describe('EventsTable — sincronización tabla→mapa (onRowClick)', () => {
     const eventos = [makeEvento({ id: 'evt-123' })];
     renderTable(<EventsTable eventos={eventos} selectedEventId="evt-123" />);
 
-    const row = screen.getByText('Buenos Aires, Argentina').closest('[role="row"]');
+    const row = screen.getByText('Buenos Aires, Argentina').closest('[data-event-row]');
     expect(row?.getAttribute('data-state')).toBe('selected');
   });
 
@@ -70,7 +70,7 @@ describe('EventsTable — sincronización tabla→mapa (onRowClick)', () => {
     const eventos = [makeEvento({ id: 'evt-123' })];
     renderTable(<EventsTable eventos={eventos} selectedEventId="evt-999" />);
 
-    const row = screen.getByText('Buenos Aires, Argentina').closest('[role="row"]');
+    const row = screen.getByText('Buenos Aires, Argentina').closest('[data-event-row]');
     expect(row?.getAttribute('data-state')).toBeNull();
   });
 
@@ -84,7 +84,7 @@ describe('EventsTable — sincronización tabla→mapa (onRowClick)', () => {
     const eventos = [makeEvento({ id: 'evt-123' })];
     renderTable(<EventsTable eventos={eventos} onRowClick={onRowClick} />);
 
-    const row = screen.getByText('Buenos Aires, Argentina').closest('[role="row"]');
+    const row = screen.getByText('Buenos Aires, Argentina').closest('[data-event-row]');
     fireEvent.mouseEnter(row!);
     fireEvent.mouseOver(row!);
 
@@ -235,3 +235,50 @@ describe('EventsTable — i18n (Fase 3 de i18n-dashboard)', () => {
     expect(screen.getByText('Santiago, Chile')).toBeTruthy();
   });
 });
+
+describe('EventsTable — filas operables en táctil y con teclado (4.2, 4.3)', () => {
+  it('con onRowClick, cada fila es un <button> a todo el ancho con el lugar en su nombre', () => {
+    const onRowClick = vi.fn();
+    renderTable(<EventsTable eventos={[makeEvento({ id: 'evt-123' })]} onRowClick={onRowClick} />);
+    const row = screen.getByRole('button', { name: /Buenos Aires, Argentina/ });
+    // Enter y Space los da el <button> nativo; un div con onClick no los tiene.
+    expect(row.tagName).toBe('BUTTON');
+    expect(row).toHaveAttribute('type', 'button');
+    expect(row).toHaveClass('w-full', 'text-left');
+    row.focus();
+    expect(row).toHaveFocus();
+    fireEvent.click(row);
+    expect(onRowClick).toHaveBeenCalledWith('evt-123');
+  });
+
+  it('un evento sentido lo dice en texto accesible, no solo en un title', () => {
+    window.localStorage.setItem('events-table.visible-optional-columns.v1', JSON.stringify(['estado']));
+    try {
+      renderTable(<EventsTable eventos={[makeEvento({ sentido: true, revisado: true })]} />);
+      expect(screen.getByText(es.events.felt)).toHaveClass('sr-only');
+      expect(screen.getByText(es.events.reviewed)).toHaveClass('sr-only');
+    } finally {
+      window.localStorage.clear();
+    }
+  });
+
+  it('la paginación usa botones de 44 px con puntero táctil', () => {
+    const eventos = Array.from({ length: 3 }, (_, i) => makeEvento({ id: `e${i}` }));
+    renderTable(<EventsTable eventos={eventos} paginated pageSize={1} />);
+    expect(screen.getByRole('button', { name: es.events.pagination.next })).toHaveClass('pointer-coarse:size-11');
+    expect(screen.getByRole('button', { name: es.events.pagination.previous })).toHaveClass('pointer-coarse:size-11');
+  });
+
+  it('el menú de columnas es un ResponsiveMenu: abre con teclado y alterna una columna', () => {
+    renderTable(<EventsTable eventos={[makeEvento()]} />);
+    const trigger = screen.getByRole('button', { name: es.events.columns.choose });
+    expect(trigger).toHaveClass('pointer-coarse:min-h-11');
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitem', { name: es.events.columns.sourceLabel }));
+    // La fuente pasa a verse en la fila y la preferencia queda guardada.
+    expect(screen.getByText('USGS')).toBeInTheDocument();
+    expect(window.localStorage.getItem('events-table.visible-optional-columns.v1')).toBe('["fuente"]');
+    window.localStorage.clear();
+  });
+});
+

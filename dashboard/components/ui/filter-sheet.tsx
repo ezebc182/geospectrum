@@ -13,6 +13,15 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
+// Dónde se están montando los `children`: en línea (md+) o dentro de la hoja.
+// Sirve a un consumidor que en línea colapsa parte de sus controles y en la
+// hoja tiene que mostrarlos siempre (EventFiltersBar, design D24).
+const SurfaceContext = React.createContext<"inline" | "sheet">("inline")
+
+function useFilterSheetSurface() {
+  return React.useContext(SurfaceContext)
+}
+
 export interface ActiveFilter {
   id: string
   // Texto visible del chip; el nombre accesible es "Quitar filtro: <label>".
@@ -82,7 +91,9 @@ function FilterSheet({
 
       {/* Con la hoja abierta no se monta en línea: ids únicos para htmlFor y
           sin efectos dobles. Cerrada, `hidden md:block` la muestra solo en md+. */}
-      {!open && <div className="hidden md:block">{children}</div>}
+      {/* empty:hidden: si los children no renderizan nada en línea, el
+          contenedor vacío no suma un `gap` fantasma en md+. */}
+      {!open && <div className="hidden empty:hidden md:block">{children}</div>}
 
       <Sheet open={open} onOpenChange={setOpen}>
         {/* overflow-hidden: scrollea el cuerpo, no la hoja, y el pie queda
@@ -96,7 +107,7 @@ function FilterSheet({
             <SheetTitle>{title ?? t("title")}</SheetTitle>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-            {children}
+            <SurfaceContext.Provider value="sheet">{children}</SurfaceContext.Provider>
           </div>
           <div className="flex gap-2 border-t px-4 pt-4">
             <Button
@@ -123,4 +134,4 @@ function FilterSheet({
   )
 }
 
-export { FilterSheet }
+export { FilterSheet, useFilterSheetSurface }

@@ -157,6 +157,18 @@
 .dark .leaflet-control-zoom {
   border: 2px solid rgb(55 65 81);
 }
+
+/* Zoom de Leaflet a 44 px con puntero táctil (F4, D25): por defecto mide
+   30 px. Afecta a todos los mapas Leaflet de la app. */
+@media (pointer: coarse) {
+  /* .leaflet-bar.leaflet-control-zoom: más específico que la regla de 30 px
+     de leaflet.css, que se importa después de globals.css. */
+  .leaflet-touch .leaflet-bar.leaflet-control-zoom a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+}
 /* Cinta del ticker del modo transmisión: el contenido va duplicado en el
    markup, así el loop (-50%) empalma sin dejar la cinta vacía. */
 @keyframes broadcast-ticker-scroll {

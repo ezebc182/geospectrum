@@ -18,6 +18,7 @@ import {
 } from '@/lib/utils';
 import { BASE_LAYERS, type BaseLayerId, type DataSourceId } from '@/lib/map-layers';
 import { countEventsInBounds } from '@/lib/map-bounds';
+import { MapMagnitudeLegend } from '@/components/MapMagnitudeLegend';
 import { shouldShowCityLabel } from '@/lib/city-labels';
 import { MAJOR_CITIES } from '@/lib/major-cities';
 import {
@@ -740,39 +741,8 @@ export function AdvancedSeismicMap({
         )}
       </div>
 
-      {/* Leyenda: cada categoría es un toggle — clickearla oculta/muestra esos
-          eventos en el mapa, para poder aislar visualmente una franja de
-          magnitud sin que las demás "molesten". */}
-      <div className="absolute bottom-4 left-4 right-4 z-[1000] flex justify-center pointer-events-none sm:right-auto sm:justify-start">
-        <div className="pointer-events-auto bg-white dark:bg-gray-900 border-2 border-gray-300 dark:border-gray-700 rounded-lg shadow-lg p-3">
-          <div className="flex flex-wrap gap-3 text-xs">
-            {MAGNITUDE_CATEGORIES.map(({ id, label, color }) => {
-              const isHidden = hiddenCategories.has(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => toggleCategory(id)}
-                  aria-pressed={!isHidden}
-                  className={`flex items-center gap-2 rounded px-1 transition-opacity hover:bg-gray-100 dark:hover:bg-gray-800 ${
-                    isHidden ? 'opacity-40' : ''
-                  }`}
-                >
-                  <div
-                    className="h-4 w-4 rounded-full border-2 border-white"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span
-                    className={`text-gray-900 dark:text-white ${isHidden ? 'line-through' : ''}`}
-                  >
-                    {label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      {/* Leyenda compartida (D22): fila desde md, chip + hoja debajo. */}
+      <MapMagnitudeLegend hiddenCategories={hiddenCategories} onToggle={toggleCategory} />
     </div>
   );
 }

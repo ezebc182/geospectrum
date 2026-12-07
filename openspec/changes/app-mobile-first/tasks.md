@@ -157,55 +157,19 @@ Decisión del usuario 2026-12-07 (design D15-D20). Supera 1.13: el idioma sale d
 
 ## F4: `/` + `EventsTable` — PR propio
 
-- [ ] 4.1 `app/(app)/page.tsx:260`: `flex-col lg:flex-row`, panel `w-full lg:max-w-sm`, alturas `h-[60dvh] lg:h-[calc(100dvh-20rem)]` (sin `100vh`).
-- [ ] 4.2 RED `components/EventsTable.test.tsx`: la fila es un `<button>` a ancho completo; `Enter` y `Space` invocan `onRowClick('evt-123')`; un evento sentido tiene texto accesible "sentido" en el contenido (no solo `title`).
-- [ ] 4.3 GREEN `components/EventsTable.tsx:296-305` (fila como `<button>`, ícono + `sr-only`), paginación con `<Button>`, menú de columnas (`:202-237`) sobre `ResponsiveMenu`. Mutación: volver la fila a `div` con `onClick` ⇒ el caso de teclado rojo.
-- [ ] 4.4 `components/EventFiltersBar.tsx` sobre `FilterSheet` con `activeCount`, chips y `resultCount`; claves i18n de chips. Test: con un filtro de magnitud activo, chip "Quitar filtro: M ≥ …" y "Filtros (1)".
-- [ ] 4.5 Spec MODIFIED "Sincronización tabla → mapa": caso [unit] "en mobile, activar una fila muestra el mapa" según el escenario de la spec.
+- [x] 4.1 `app/(app)/page.tsx:260`: `flex-col lg:flex-row`, panel `w-full lg:max-w-sm`, alturas `h-[60dvh] lg:h-[calc(100dvh-20rem)]` (sin `100vh`).
+- [x] 4.2 RED `components/EventsTable.test.tsx`: la fila es un `<button>` a ancho completo; `Enter` y `Space` invocan `onRowClick('evt-123')`; un evento sentido tiene texto accesible "sentido" en el contenido (no solo `title`).
+- [x] 4.3 GREEN `components/EventsTable.tsx:296-305` (fila como `<button>`, ícono + `sr-only`), paginación con `<Button>`, menú de columnas (`:202-237`) sobre `ResponsiveMenu`. Mutación: volver la fila a `div` con `onClick` ⇒ el caso de teclado rojo.
+- [x] 4.4 `components/EventFiltersBar.tsx` sobre `FilterSheet` con `activeCount`, chips y `resultCount`; claves i18n de chips. Test: con un filtro de magnitud activo, chip "Quitar filtro: M ≥ …" y "Filtros (1)".
+- [x] 4.5 Spec MODIFIED "Sincronización tabla → mapa": caso [unit] "en mobile, activar una fila muestra el mapa" según el escenario de la spec.
 - [ ] 4.6 Cierre: commit + PR → merge → [e2e-prod] criterio de 360 en `/`, `/explore` y `/analytics` (comparten `EventsTable`), chip visible con la hoja cerrada; re-medición; [qa-user].
 
 Agregados por la revisión visual a 360 y la re-medición en prod después de F1 (2026-12-07, design D21-D25):
 
-- [ ] 4.7 RED/GREEN KPIs (D21): test `components/KPICard.test.tsx`: con `compact` el título NO declara `truncate` base y sí `sm:truncate` y `max-sm:leading-tight`; sin `compact` sigue `truncate`. Mutación: volver a `truncate` base ⇒ rojo.
-- [ ] 4.8 RED/GREEN leyenda (D22): `components/MapMagnitudeLegend.test.tsx`: la fila en línea declara `hidden md:flex`; el chip "Magnitud" declara `md:hidden` y abre una hoja con un toggle por categoría (`aria-pressed`, `min-h-12`); tocar uno llama `onToggle(id)`. `AdvancedSeismicMap` la usa. Mutación: no pasar `aria-pressed` en la hoja ⇒ rojo.
-- [ ] 4.9 RED/GREEN `/` apilado (D23) en `app/(app)/page.test.tsx` (nuevo, mocks de SWR y del mapa): contenedor `flex-col lg:flex-row`; contenedor del toggle `hidden lg:flex` con `pointer-coarse:size-11` en el botón; el mapa con `h-[60dvh]` y `lg:h-[calc(100dvh-20rem)]`, sin `100vh`; panel con `max-lg:` forzando visibilidad; título del mapa + badge con `flex-wrap`. Cubre 4.1 y 4.5 (fila activada con `matchMedia` < lg ⇒ `scrollIntoView` del mapa; en escritorio no). Mutación: quitar la llamada a `scrollIntoView` ⇒ rojo.
-- [ ] 4.10 Targets táctiles de `/` (D25): `Input` con `pointer-coarse:min-h-11` (caso en un test nuevo `components/ui/input.test.tsx`); `StationQuickSearch` trigger con `shrink-0` (caso en su test); botón "Colaborar" del banner con `pointer-coarse:min-h-11` vía `Button sm` (caso en `SupportBanner.test.tsx`); zoom de Leaflet a 44 px en `@media (pointer: coarse)` (caso [unit] que lee `globals.css`). Toggle de la leyenda desde `md` con `pointer-coarse:min-h-11`.
-- [ ] 4.11 Ancho de documento en `/` (hoy 415 px a 360): listar en el PR qué más podría desbordar después del apilado; verificación real en [e2e-prod].
-
-## F5: `/spectrograms` (tarjetas) — PR propio
-
-- [ ] 5.1 `app/(app)/spectrograms/page.tsx:208-213`: `gridColsClass` mobile-first (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-{n}`), selector de columnas como `NativeSelect` con `aria-label` (`:235`) y opciones capadas a 1-2 en < sm. Test en `spectrograms/title.test.tsx` o nuevo `spectrograms/grid.test.tsx`.
-- [ ] 5.2 RED/GREEN `components/SortableSpectrogramCard.tsx:164,180,190`: controles `opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100`, `<Button size="icon-sm">` con `aria-label` en asa y eliminar. Test en `SortableSpectrogramCard.test.tsx`: ambos por nombre accesible y con `[@media(hover:none)]:opacity-100`.
-- [ ] 5.3 Buscadores del modal "agregar" (`components/SpectrogramModal.tsx` o donde vivan): `<label className="sr-only">` + `enterKeyHint="search"` + 16 px. Test en `SpectrogramModal.test.tsx`.
-- [ ] 5.4 Cierre: commit + PR → merge → [e2e-prod] `/spectrograms` Tarjetas: una columna, controles con `opacity` 1, criterio de 360; Muro sin regresión; [qa-user].
-
-## F6: `/globe` — PR propio
-
-- [ ] 6.1 `components/GlobeBroadcastOverlay.tsx:709,795`: los dos `aside` `hidden md:block`; barra inferior `md:hidden` con pestañas "Eventos"/"Estaciones" (`role="tab"`, 44 px) que abren cada panel en `Sheet side="bottom"`, con el contenido montado en un solo lugar a la vez (truco de D13).
-- [ ] 6.2 `GlobeBroadcastOverlay.tsx:947-1023`: opciones del broadcast dentro de `FilterSheet`; select con `NativeSelect`. Claves i18n nuevas.
-- [ ] 6.3 Tests en `GlobeBroadcastOverlay.test.tsx` y `app/(app)/globe/broadcast-default.test.tsx`: pestañas con nombre, cada panel se monta una sola vez, contadores 24 h/HOY fuera de las hojas. Mutación: montar el panel en ambos lugares ⇒ rojo.
-- [ ] 6.4 Cierre: commit + PR → merge → [e2e-prod] anónimo en `/globe`: paneles sin intersección, `elementFromPoint` en los contadores, criterio de 360; [qa-user].
-
-## F7: `/feedback` — PR propio
-
-- [ ] 7.1 `components/feedback/FeedbackBoard.tsx:78` y `FeedbackColumn.tsx`: `snap-x snap-mandatory overflow-x-auto`, columna `w-[85vw] snap-center md:w-72` (molde `WallBuilder.tsx:465`).
-- [ ] 7.2 `components/feedback/FeedbackCard.tsx:89`: "Mover a" sobre `ResponsiveMenu`; asa con `pointer-coarse:size-11`. Test en `FeedbackBoard.test.tsx`: "Mover a" en modo hoja mueve la tarjeta; clases de snap declaradas.
-- [ ] 7.3 Cierre: commit + PR → merge → [e2e-prod] (cuenta QA admin) `scroll-snap-type` en `x`, primera columna 80-90% del ancho, criterio de 360; [qa-user].
-
-## F8: `/explore` — PR propio
-
-- [ ] 8.1 RED test nuevo `components/FilterPanel.test.tsx`: los 7 controles se encuentran por el texto de su `<label>`; latitud mínima acepta `-33.5` y no declara `inputMode="decimal"`; `-95` no se aplica y marca `aria-invalid="true"`.
-- [ ] 8.2 GREEN `components/FilterPanel.tsx`: `FilterSheet`, `id`/`htmlFor` en los 7 controles, lat/lon con `type="text" inputMode="text" pattern="-?\d*\.?\d*"` y validación de rango; `100vh` → `dvh` (`FilterPanel.tsx:90`, `app/(app)/explore/page.tsx:299,322`). Mutación: quitar la validación de rango ⇒ el caso `-95` rojo.
-- [ ] 8.3 Cierre: commit + PR → merge → [e2e-prod] `/explore` con la hoja abierta cumple el criterio de 360; [qa-user].
-
-## F9: Resto de pantallas — PR propio (puede partirse en 9a/9b si el diff supera ~400 líneas)
-
-- [ ] 9.1 `components/analytics/TremorPanel.tsx:243`: tabla `hidden md:table` + lista `md:hidden` de `dl`. Test en `TremorPanel.test.tsx`: con dos episodios, tabla y lista contienen los mismos 7 valores. Mutación: omitir un campo en la lista ⇒ rojo.
-- [ ] 9.2 `components/analytics/AnalyticsWindowSelector.tsx`: segmented 44 px con `overflow-x-auto snap-x`. `components/analytics/StationPicker.tsx` y `components/StationSearch.tsx`: 16 px + `enterKeyHint="search"`. Tests en `AnalyticsWindowSelector.test.tsx` y `StationPicker.test.tsx`.
-- [ ] 9.3 `app/(app)/stations/[channel]/page.tsx:461,477,495,633,678`: ayudas de `title` a texto visible `text-xs text-muted-foreground` (o botón "?" con nombre); cabecera/pestañas sin desborde. `components/PickingOverlay.tsx:253` `w-64` → `w-full sm:w-64`; `components/WindowCommentsPanel.tsx` con `enterKeyHint="send"` y 16 px. Tests en `stations/station-page.test.tsx`, `PickingOverlay.test.tsx`, `WindowCommentsPanel.test.tsx`.
-- [ ] 9.4 `components/settings/ProfileSection.tsx:159,174,189`: `autoComplete` (`given-name`/`family-name`, `tel` con `type="tel"`) y `NativeSelect` para idioma. Test nuevo `components/settings/ProfileSection.test.tsx`.
-- [ ] 9.5 `components/admin/UsersPanel.tsx:444,448,487,518,534`: `NativeSelect` de rol, motivo de deshabilitado visible con `aria-describedby`, email de invitación `autoComplete="off"`, tarjetas apiladas a 360. Test en `UsersPanel.test.tsx`: motivo visible sin `sr-only`.
-- [ ] 9.6 `components/landing/*` y `app/invite/[token]/page.tsx`: targets ≥ 44 con puntero grueso (selector de idioma y links). Test en `app/invite/[token]/page.test.tsx`. **`app/login/**` solo después del merge de #72**: si ya está mergeado, mismos targets en `/login`; si no, queda anotado como pendiente en el PR.
-- [ ] 9.7 Transversal: barrer los 19 inputs con `text-sm`/`text-xs` de la exploración a `text-base pointer-fine:text-sm` o a `Input`/`NativeSelect`/`Textarea`. Verificar con `rg -n '<input|<select|<textarea' dashboard/components dashboard/app` que ninguno visible quede con fuente < 16 en táctil.
-- [ ] 9.8 `messages/parity.test.ts`, suite completa y `tsc` verdes.
-- [ ] 9.9 Cierre del change: commit + PR → merge → barrido final [e2e-prod] de todas las rutas (`scrollWidth === 360`, 0 targets < 44 fuera de excepciones, 0 fuentes < 16, 0 botones sin nombre) + `audit-desktop` contra la base; capturas adjuntas al PR; [qa-user] completo en el teléfono.
+- [x] 4.7 RED/GREEN KPIs (D21): test `components/KPICard.test.tsx`: con `compact` el título NO declara `truncate` base y sí `sm:truncate` y `max-sm:leading-tight`; sin `compact` sigue `truncate`. Mutación: volver a `truncate` base ⇒ rojo.
+- [x] 4.8 RED/GREEN leyenda (D22): `components/MapMagnitudeLegend.test.tsx`: la fila en línea declara `hidden md:flex`; el chip "Magnitud" declara `md:hidden` y abre una hoja con un toggle por categoría (`aria-pressed`, `min-h-12`); tocar uno llama `onToggle(id)`. `AdvancedSeismicMap` la usa. Mutación: no pasar `aria-pressed` en la hoja ⇒ rojo.
+- [x] 4.9 RED/GREEN `/` apilado (D23) en `app/(app)/page.test.tsx` (nuevo, mocks de SWR y del mapa): contenedor `flex-col lg:flex-row`; contenedor del toggle `hidden lg:flex` con `pointer-coarse:size-11` en el botón; el mapa con `h-[60dvh]` y `lg:h-[calc(100dvh-20rem)]`, sin `100vh`; panel con `max-lg:` forzando visibilidad; título del mapa + badge con `flex-wrap`. Cubre 4.1 y 4.5 (fila activada con `matchMedia` < lg ⇒ `scrollIntoView` del mapa; en escritorio no). Mutación: quitar la llamada a `scrollIntoView` ⇒ rojo.
+- [x] 4.10 Targets táctiles de `/` (D25): `Input` con `pointer-coarse:min-h-11` (caso en un test nuevo `components/ui/input.test.tsx`); `StationQuickSearch` trigger con `shrink-0` (caso en su test); botón "Colaborar" del banner con `pointer-coarse:min-h-11` vía `Button sm` (caso en `SupportBanner.test.tsx`); zoom de Leaflet a 44 px en `@media (pointer: coarse)` (caso [unit] que lee `globals.css`). Toggle de la leyenda desde `md` con `pointer-coarse:min-h-11`.
+- [x] 4.11 Ancho de documento en `/` (hoy 415 px a 360): listar en el PR qué más podría desbordar después del apilado; verificación real en [e2e-prod].
+  - **Hecho (2026-12-07)**: el 415 venía del mapa y el panel lado a lado (4.1). Además se encontró y arregló: la búsqueda de `EventFiltersBar` forzaba `min-w-[200px]` junto al botón "Filtros (N)" y desbordaba el panel (ahora `min-w-0 md:min-w-[200px]`), y el título del mapa + badge no envolvían (`flex-wrap`). Quedan para medir en [e2e-prod]: el panel "Capas" de `AdvancedSeismicMap` (ancho fijo dentro del mapa) y nombres de lugar muy largos (ya `truncate`).
+  - **Desvíos F4 (2026-12-07)**: (1) el apilado arranca en `lg` (como dice 4.1), así que entre 768 y 1023 px `/` también apila: es el único cambio visible en ≥ md. (2) "Sin resultados" de `EventFiltersBar` pasó al slot de búsqueda (en mobile tiene que verse con la hoja cerrada): en escritorio aparece arriba del bloque "Más filtros" en vez de abajo. (3) `FilterSheet` suma `empty:hidden` en el contenedor en línea y exporta `useFilterSheetSurface()`. (4) Los ítems del menú de columnas son `menuitem` con un ✓ visual (la primitiva no tiene `menuitemcheckbox`). (5) El caso de "Colaborar" ya pasaba con `Button sm` de F2 (#77): queda como guarda de regresión. (6) El zoom de Leaflet usa `.leaflet-bar.leaflet-control-zoom` porque `leaflet.css` se carga por `<link>` después de `globals.css`.
