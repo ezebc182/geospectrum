@@ -158,15 +158,13 @@
   border: 2px solid rgb(55 65 81);
 }
 
-/* Zoom de Leaflet a 44 px con puntero táctil (F4, D25): por defecto mide
-   30 px. Afecta a todos los mapas Leaflet de la app. */
+/* Sin +/− de Leaflet con puntero táctil: tapaba los popups y el gesto
+   nativo es el pellizco. En escritorio se mantiene. Afecta a todos los mapas
+   Leaflet de la app. Selector específico porque leaflet.css se importa
+   después de globals.css. */
 @media (pointer: coarse) {
-  /* .leaflet-bar.leaflet-control-zoom: más específico que la regla de 30 px
-     de leaflet.css, que se importa después de globals.css. */
-  .leaflet-touch .leaflet-bar.leaflet-control-zoom a {
-    width: 44px;
-    height: 44px;
-    line-height: 44px;
+  .leaflet-touch .leaflet-bar.leaflet-control-zoom {
+    display: none;
   }
 }
 /* Cinta del ticker del modo transmisión: el contenido va duplicado en el
@@ -198,9 +196,11 @@
   .pb-safe {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
-  /* La barra inferior misma: solo la safe-area, sin mínimo (D19). */
+  /* La barra inferior misma: la safe-area menos 0.75rem (con el inset entero
+     los íconos quedaban pegados arriba de un hueco). Sigue <= var(--tabbar-h)
+     + inset, así .pb-tabbar y UserWay quedan por encima sin tocarlos. */
   .pb-safe-inset {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: max(0.25rem, calc(env(safe-area-inset-bottom) - 0.75rem));
   }
   /* Header del shell: con viewport-fit=cover el notch/status bar tapa lo de
      arriba; el inset lo baja (0 en escritorio y en navegadores sin notch). */

@@ -56,7 +56,7 @@ export function MobileTabBar() {
                 data-tour-id={isMobile ? route.tourId : undefined}
                 className={TAB_CLASS}
               >
-                <route.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <route.icon className="h-6 w-6 shrink-0" aria-hidden="true" />
                 <span className="max-w-full truncate">
                   {route.href === '/spectrograms' ? t('spectrogramsShort') : route.label}
                 </span>
@@ -70,7 +70,7 @@ export function MobileTabBar() {
             data-active={moreIsActive}
             className={TAB_CLASS}
           >
-            <MoreHorizontal className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <MoreHorizontal className="h-6 w-6 shrink-0" aria-hidden="true" />
             <span>{t('more')}</span>
           </button>
         </div>

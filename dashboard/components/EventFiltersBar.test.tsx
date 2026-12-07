@@ -111,4 +111,21 @@ describe('EventFiltersBar — mobile con FilterSheet', () => {
     const wrapper = screen.getByLabelText(E.searchByZone).closest('div')?.parentElement;
     expect(wrapper).toHaveClass('min-w-0', 'md:min-w-[200px]');
   });
+
+  it('debajo de md es un buscador compacto: sin título visible ni caja, con nombre accesible', () => {
+    renderBar();
+    const input = screen.getByLabelText(E.searchByZone);
+    // El nombre accesible sigue saliendo del <label>, solo que oculto a la vista en mobile.
+    expect(screen.getByText(E.searchByZone)).toHaveClass('max-md:sr-only');
+    // La caja (borde, fondo, padding) solo existe desde md.
+    const box = input.closest('.md\\:border-2');
+    expect(box).not.toBeNull();
+    expect(box).not.toHaveClass('border-2', 'p-3', 'bg-muted/30');
+    expect(box).toHaveClass('md:p-3', 'md:bg-muted/30');
+    // El conteo no ocupa una segunda línea en mobile, pero se sigue anunciando.
+    const count = [...document.querySelectorAll('span[aria-live="polite"]')].find((el) =>
+      el.textContent?.includes('40'),
+    );
+    expect(count).toHaveClass('max-md:sr-only');
+  });
 });

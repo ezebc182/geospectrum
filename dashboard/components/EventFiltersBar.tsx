@@ -259,14 +259,15 @@ export function EventFiltersBar({
     // ocultan debajo de md, donde los reemplazan el botón "Filtros" y el pie
     // de la hoja. "Limpiar" de la hoja conserva la búsqueda (spec FilterSheet).
     <FilterSheet
-      className={cn('gap-3 rounded-lg border-2 border-border bg-muted/30 p-3', className)}
+      // Debajo de md, buscador compacto sin caja; desde md, la caja de siempre.
+      className={cn('md:gap-3 md:rounded-lg md:border-2 md:border-border md:bg-muted/30 md:p-3', className)}
       search={
         <div className="space-y-3">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-0 flex-1 md:min-w-[200px]">
                   <label
                     htmlFor="event-filter-query"
-                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                    className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground max-md:sr-only"
                   >
                     {t('searchByZone')}
                   </label>
@@ -320,7 +321,7 @@ export function EventFiltersBar({
                 {/* Rich text de next-intl (<m>/<n>) en vez de partir la frase en
                     fragmentos: el orden de "N de M eventos" no es el mismo en inglés,
                     y concatenar pedazos deja la traducción atada al orden del español. */}
-                <span aria-live="polite" className="ml-auto text-sm text-muted-foreground">
+                <span aria-live="polite" className="ml-auto text-sm text-muted-foreground max-md:sr-only">
                   {isFiltered
                     ? t.rich('matchedOfTotal', {
                         matched,
