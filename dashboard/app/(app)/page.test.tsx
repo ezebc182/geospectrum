@@ -25,10 +25,13 @@ const report = {
   region_monitorizada: null,
 };
 
+let reportLoading = false;
 vi.mock('swr', () => ({
   default: (key: string) =>
     key === '/report'
-      ? { data: report, error: undefined, isLoading: false, mutate: () => Promise.resolve() }
+      ? reportLoading
+        ? { data: undefined, error: undefined, isLoading: true, mutate: () => Promise.resolve() }
+        : { data: report, error: undefined, isLoading: false, mutate: () => Promise.resolve() }
       : { data: null, mutate: () => Promise.resolve() },
 }));
 vi.mock('@/hooks/use-live-events', () => ({
@@ -128,5 +131,29 @@ describe('/ — activar una fila muestra el mapa (4.5)', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'fila evt-123' }));
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe('/ — carga progresiva: no espera a /report para pintar', () => {
+  afterEach(() => {
+    reportLoading = false;
+  });
+
+  it('mientras /report carga, el título y el mapa ya están y KPIs/tabla muestran su skeleton', () => {
+    reportLoading = true;
+    stubViewport(true);
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByTestId('map')).toBeInTheDocument();
+    expect(screen.getAllByTestId('kpi-skeleton')).toHaveLength(4);
+    expect(screen.getAllByTestId('events-skeleton').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'fila evt-123' })).not.toBeInTheDocument();
+  });
+
+  it('cuando llega /report, los skeletons desaparecen', () => {
+    stubViewport(true);
+    renderPage();
+    expect(screen.queryByTestId('kpi-skeleton')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('events-skeleton')).not.toBeInTheDocument();
   });
 });

@@ -141,47 +141,15 @@ export default function DashboardPage() {
     });
   };
 
-  if (isLoading) {
-    return (
-      <div className="space-y-8">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-9 w-96" />
-          <Skeleton className="h-5 w-48" />
-        </div>
-        <Skeleton className="h-20 w-full" />
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-32 w-full" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <Skeleton className="h-[500px] w-full" />
-          <Skeleton className="h-[500px] w-full" />
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <div className="rounded-lg border-2 border-severity-critical/30 bg-severity-critical/10 p-8 text-center">
-        <p className="text-lg font-semibold text-severity-critical">
-          {t('loadError')}
-        </p>
-        <p className="mt-2 text-sm text-severity-critical/80">
-          {error?.message || t('loadErrorFallback')}
-        </p>
-      </div>
-    );
-  }
-
-  const {
-    kpis,
-    eventos,
-    timestamp_utc_generacion,
-    data_source_errors,
-    region_monitorizada,
-  } = data;
+  // Sin early return por `isLoading`: antes la página entera era un skeleton
+  // hasta que llegaban los ~430 eventos de /report. Ahora el título, el mapa
+  // (tiles y encuadre) y la grilla se pintan al instante, y cada bloque que
+  // depende del reporte muestra su propio skeleton hasta que llega.
+  const kpis = data?.kpis;
+  const eventos = data?.eventos ?? [];
+  const timestamp_utc_generacion = data?.timestamp_utc_generacion;
+  const data_source_errors = data?.data_source_errors ?? [];
+  const region_monitorizada = data?.region_monitorizada;
 
   // `?? eventos` y no `?? []`: mientras la tabla no haya reportado (o cuando
   // no es filtrable) el mapa muestra todo, que es el comportamiento de antes.
@@ -201,16 +169,25 @@ export default function DashboardPage() {
               cartel de antigüedad, que ahí sí informa cuán viejo es lo que ve. */}
           {isLive ? (
             <LiveIndicator status={liveStatus} className="font-data" />
-          ) : (
+          ) : timestamp_utc_generacion ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Clock className="h-4 w-4" />
               <span className="font-data">
                 {t('updated', { ago: format.relativeTime(new Date(timestamp_utc_generacion), now) })}
               </span>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
+
+      {error && !data && (
+        <div role="alert" className="rounded-lg border-2 border-severity-critical/30 bg-severity-critical/10 p-4">
+          <p className="font-semibold text-severity-critical">{t('loadError')}</p>
+          <p className="mt-1 text-sm text-severity-critical/80">
+            {error?.message || t('loadErrorFallback')}
+          </p>
+        </div>
+      )}
 
       {/* Data source errors */}
       {data_source_errors.length > 0 && (
@@ -228,7 +205,13 @@ export default function DashboardPage() {
 
       {/* KPIs Grid — compactos: son contexto de un vistazo, el mapa es el
           protagonista del layout ahora. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-busy={!kpis}>
+        {!kpis ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <Skeleton key={idx} data-testid="kpi-skeleton" className="h-[88px] w-full rounded-xl" />
+          ))
+        ) : (
+        <>
         <KPICard
           title={t('kpis.totalEvents')}
           value={kpis.total_eventos}
@@ -260,6 +243,8 @@ export default function DashboardPage() {
           color={kpis.porcentaje_eventos_sentidos > 0.5 ? 'yellow' : 'green'}
           compact
         />
+        </>
+        )}
       </div>
 
       {/* Mapa + panel de eventos, en el MISMO nivel de fila (flex), no
@@ -292,7 +277,7 @@ export default function DashboardPage() {
           </div>
           <AdvancedSeismicMap
             eventos={eventosParaElMapa}
-            region={region_monitorizada}
+            region={region_monitorizada ?? undefined}
             areaGeometry={activeArea?.area.geometry ?? null}
             className="h-[60dvh] min-h-[320px] lg:h-[calc(100dvh-20rem)] lg:min-h-[500px]"
             showCities
@@ -349,6 +334,13 @@ export default function DashboardPage() {
             </div>
             {/* Scroll propio solo lado a lado; apilado, scrollea la página. */}
             <div className="bg-background p-2 lg:h-[calc(100dvh-20rem)] lg:min-h-[500px] lg:overflow-y-auto">
+              {isLoading && !data ? (
+                <div className="space-y-2" aria-busy="true">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <Skeleton key={idx} data-testid="events-skeleton" className="h-14 w-full" />
+                  ))}
+                </div>
+              ) : (
               <EventsTable
                 eventos={eventos}
                 limit={20}
@@ -357,6 +349,7 @@ export default function DashboardPage() {
                 selectedEventId={selectedEventId}
                 onFilteredEventsChange={setFilteredEventos}
               />
+              )}
             </div>
           </div>
         </div>
