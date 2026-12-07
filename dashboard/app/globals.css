@@ -104,6 +104,9 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Muesca en horizontal: requiere viewportFit 'cover' (app/layout.tsx). */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 }
 

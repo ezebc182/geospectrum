@@ -51,12 +51,12 @@ const USER: UserPublic = {
   avatar_url: null,
 };
 
-function renderSwitcher(user: UserPublic | null) {
+function renderSwitcher(user: UserPublic | null, showLabel = false) {
   useAuthMock.mockReturnValue({ user });
   render(
     <NextIntlClientProvider locale="es-AR" messages={es}>
       <ToastProvider>
-        <LocaleSwitcher />
+        <LocaleSwitcher showLabel={showLabel} />
     </ToastProvider>
     </NextIntlClientProvider>,
   );
@@ -141,5 +141,33 @@ describe('LocaleSwitcher — cambio de idioma', () => {
     expect(document.cookie).not.toContain('NEXT_LOCALE=es');
     expect(refreshMock).not.toHaveBeenCalled();
     expect(mockedUpdateProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('LocaleSwitcher — instancia con rótulo (pie del sidebar mobile, Q1)', () => {
+  it('muestra el rótulo visible y el trigger declara el target táctil de 44 px', () => {
+    renderSwitcher(null, true);
+    const trigger = screen.getByRole('button', { name: 'Idioma' });
+    expect(trigger).toHaveTextContent('Idioma');
+    expect(trigger).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:min-w-11');
+  });
+
+  it('sin rótulo, el trigger del header no muestra texto pero conserva el target táctil', () => {
+    renderSwitcher(null);
+    const trigger = screen.getByRole('button', { name: 'Idioma' });
+    expect(trigger).not.toHaveTextContent('Idioma');
+    expect(trigger).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:min-w-11');
+  });
+
+  it('el cambio desde la instancia con rótulo usa la misma lógica (cookie, refresh y PATCH)', async () => {
+    renderSwitcher(USER, true);
+
+    fireEvent.click(openAndGetOption('English'));
+
+    await waitFor(() => {
+      expect(mockedUpdateProfile).toHaveBeenCalledWith({ locale: 'en' });
+    });
+    expect(document.cookie).toContain('NEXT_LOCALE=en');
+    expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 });

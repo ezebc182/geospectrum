@@ -1,0 +1,83 @@
+/**
+ * Header del shell autenticado a 360 px (F1 de app-mobile-first, D2). jsdom
+ * no hace layout: se afirman las clases que cada pieza DECLARA; el ancho
+ * real se mide con Playwright contra prod (auditoría mobile).
+ *
+ * Los hijos pesados (área, búsqueda, campana, menú de usuario, banner,
+ * onboarding, stream de eventos) se mockean: acá importa la estructura del
+ * header, no su contenido.
+ */
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { TooltipProvider } from '@/components/ui/tooltip';
+
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+vi.mock('@/hooks/use-live-events', () => ({
+  LiveEventsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+vi.mock('@/components/AppSidebar', () => ({ AppSidebar: () => null }));
+vi.mock('@/components/AreaHeader', () => ({ AreaHeader: () => <div data-testid="area" /> }));
+vi.mock('@/components/StationQuickSearch', () => ({
+  StationQuickSearch: () => <div data-testid="station-search" />,
+}));
+vi.mock('@/components/LocaleSwitcher', () => ({
+  LocaleSwitcher: () => <div data-testid="locale-switcher" />,
+}));
+vi.mock('@/components/LocaleSync', () => ({ LocaleSync: () => null }));
+vi.mock('@/components/NotificationBell', () => ({ NotificationBell: () => <div data-testid="bell" /> }));
+vi.mock('@/components/onboarding/OnboardingGate', () => ({ OnboardingGate: () => null }));
+vi.mock('@/components/SupportBanner', () => ({ SupportBanner: () => null }));
+vi.mock('@/components/UserMenu', () => ({ UserMenu: () => <div data-testid="user-menu" /> }));
+
+import AppShellLayout from './layout';
+
+afterEach(() => {
+  cleanup();
+});
+
+function renderHeader(): HTMLElement {
+  const { container } = render(
+    <TooltipProvider>
+      <AppShellLayout>
+        <p>contenido</p>
+      </AppShellLayout>
+    </TooltipProvider>,
+  );
+  const header = container.querySelector('header');
+  if (!header) throw new Error('no hay <header>');
+  return header;
+}
+
+describe('header del shell — presupuesto de 360 px (D2)', () => {
+  it('padding y separación compactos en mobile', () => {
+    const header = renderHeader();
+    expect(header).toHaveClass('px-2', 'sm:px-4', 'gap-1', 'sm:gap-2');
+  });
+
+  it('el grupo izquierdo puede encogerse y el derecho no', () => {
+    const header = renderHeader();
+    const [left, right] = Array.from(header.children);
+    expect(left).toHaveClass('min-w-0', 'flex-1');
+    expect(left).toContainElement(header.querySelector('[data-testid="area"]'));
+    expect(right).toHaveClass('shrink-0');
+    expect(right).toContainElement(header.querySelector('[data-testid="user-menu"]'));
+  });
+
+  it('el separador vertical solo aparece desde sm', () => {
+    const header = renderHeader();
+    const separator = header.querySelector('[data-slot="separator"]');
+    expect(separator).toHaveClass('hidden', 'sm:block');
+  });
+
+  it('el selector de idioma sale del header por debajo de sm (Q1)', () => {
+    const header = renderHeader();
+    const wrapper = header.querySelector('[data-testid="locale-switcher"]')?.parentElement;
+    expect(wrapper).toHaveClass('hidden', 'sm:flex');
+  });
+
+  it('el SidebarTrigger mide 44 px con puntero táctil', () => {
+    const header = renderHeader();
+    expect(header.querySelector('[data-sidebar="trigger"]')).toHaveClass('pointer-coarse:size-11');
+  });
+});

@@ -1283,6 +1283,11 @@
   "supportBanner": {
     "text": "GeoSpectrum is kept running by contributions. If it helps you, you can chip in.",
     "cta": "Contribute",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "textShort": "Support GeoSpectrum"
+  },
+  "metadata": {
+    "title": "GeoSpectrum — Real-time seismic monitoring",
+    "description": "Global real-time seismic monitoring: events, spectrograms and stations."
   }
 }

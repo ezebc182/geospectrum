@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { updateProfile } from '@/lib/auth';
 import { APP_LOCALES, setLocaleCookie, toAppLocale, type AppLocale } from '@/lib/locale';
+import { cn } from '@/lib/utils';
 
 /**
  * Selector de idioma reutilizable (header, Settings, landing, invite —
@@ -25,8 +26,11 @@ import { APP_LOCALES, setLocaleCookie, toAppLocale, type AppLocale } from '@/lib
  *    best-effort: una falla se loguea y no bloquea ni revierte la UI (la
  *    cookie ya manda para este navegador). Sin sesión NO se llama a
  *    ninguna API de cuenta.
+ *
+ * `showLabel` muestra el rótulo "Idioma" junto al ícono: es la instancia del
+ * pie del sidebar mobile, donde el header ya no lo muestra (Q1).
  */
-export function LocaleSwitcher() {
+export function LocaleSwitcher({ showLabel = false }: { showLabel?: boolean } = {}) {
   const { notify } = useToast();
   const router = useRouter();
   const { user } = useAuth();
@@ -61,9 +65,13 @@ export function LocaleSwitcher() {
         <button
           type="button"
           aria-label={t('language')}
-          className="rounded-md p-2 hover:bg-accent"
+          className={cn(
+            'inline-flex items-center justify-center rounded-md p-2 hover:bg-accent pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+            showLabel && 'w-full justify-start gap-2 text-sm',
+          )}
         >
           <Languages className="h-4 w-4" aria-hidden="true" />
+          {showLabel && <span>{t('language')}</span>}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="bottom" className="w-40">

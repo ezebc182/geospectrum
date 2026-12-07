@@ -1283,6 +1283,11 @@
   "supportBanner": {
     "text": "GeoSpectrum se mantiene con aportes. Si le sirve, puede colaborar.",
     "cta": "Colaborar",
-    "dismiss": "Cerrar"
+    "dismiss": "Cerrar",
+    "textShort": "Colabore con GeoSpectrum"
+  },
+  "metadata": {
+    "title": "GeoSpectrum — Monitoreo sísmico en tiempo real",
+    "description": "Monitoreo sísmico global en tiempo real: eventos, espectrogramas y estaciones."
   }
 }

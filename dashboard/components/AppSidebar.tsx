@@ -19,6 +19,7 @@ import {
 
 import { FeedbackWidget } from '@/components/feedback/FeedbackWidget';
 import { LiveIndicator } from '@/components/LiveIndicator';
+import { LocaleSwitcher } from '@/components/LocaleSwitcher';
 import { useAuth } from '@/hooks/use-auth';
 import { useLiveEvents } from '@/hooks/use-live-events';
 import {
@@ -32,6 +33,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar';
 
 interface NavRoute {
@@ -57,6 +59,7 @@ export function AppSidebar() {
   // provider devuelve 'offline' en vez de romper (ver useLiveEvents).
   const { status: liveStatus } = useLiveEvents();
   const isAdmin = user !== null && ADMIN_ROLES.includes(user.role);
+  const { isMobile } = useSidebar();
 
   // Labels resueltas por hook dentro del componente (design, Decision 5:
   // t() vive en componentes, nunca en constantes de módulo).
@@ -152,6 +155,13 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
+          {/* Por debajo de sm el selector de idioma sale del header (Q1):
+              en mobile se ofrece acá. En escritorio ya está en el header. */}
+          {isMobile && (
+            <SidebarMenuItem>
+              <LocaleSwitcher showLabel />
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => setFeedbackOpen(true)}

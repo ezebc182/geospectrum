@@ -2,10 +2,8 @@
 /**
  * Tests de la allowlist del middleware (tarea 8.2 de email-invitations).
  *
- * Se testea la FUNCIÓN `middleware()` directamente, no el `config.matcher`
- * (el matcher es config estática de Next — excluye `api`, `_next`, assets —
- * y no se puede ejecutar en unit tests; quedó verificado por lectura en el
- * fix post-Fase 5). Lo que importa acá es la regresión de la allowlist:
+ * Se testea la FUNCIÓN `middleware()` directamente. El `config.matcher` se
+ * aproxima al final del archivo como RegExp (ver ese bloque). Lo que importa acá es la regresión de la allowlist:
  * agregar `/invite` NO debe abrir ninguna ruta protegida.
  *
  * Cómo se distinguen los resultados de NextResponse en assertions:
@@ -18,7 +16,7 @@ import { SignJWT } from 'jose';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { middleware } from './middleware';
+import { config, middleware } from './middleware';
 
 const SECRET = 'vitest-secret-compartido-con-el-backend';
 
@@ -145,4 +143,33 @@ describe('middleware — allowlist de rutas públicas', () => {
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe('http://localhost:3008/login');
   });
+});
+
+/**
+ * `config.matcher` evaluado como RegExp anclada. Es una APROXIMACIÓN de cómo
+ * Next lo compila con `path-to-regexp` (que además agrega variantes con
+ * barra final y `.json`): sirve para atrapar un lookahead mal anclado, pero
+ * la prueba real es el `curl` sin cookie contra prod (tarea 1.20).
+ */
+describe('middleware — config.matcher exceptúa los assets PWA y nada más', () => {
+  const matcher = new RegExp('^' + config.matcher[0] + '$');
+
+  it.each([
+    '/manifest.es.webmanifest',
+    '/manifest.en.webmanifest',
+    '/icons/icon-192.png',
+    '/icons/apple-touch-icon.png',
+    '/favicons/favicon-32.png',
+    '/lockups/logo-horizontal.png',
+    '/favicon.ico',
+  ])('NO pasa por el middleware: %s', (path) => {
+    expect(matcher.test(path)).toBe(false);
+  });
+
+  it.each(['/', '/analytics', '/settings', '/admin/access', '/iconsx', '/manifest-admin', '/icons'])(
+    'SÍ pasa por el middleware: %s',
+    (path) => {
+      expect(matcher.test(path)).toBe(true);
+    },
+  );
 });

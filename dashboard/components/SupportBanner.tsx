@@ -55,9 +55,14 @@ export function SupportBanner() {
   };
 
   return (
-    <div className="flex items-center gap-3 border-b border-border bg-card/60 px-4 py-2 text-sm">
+    // Una sola línea a 360 px (D3 de app-mobile-first): texto corto en mobile
+    // y el largo desde sm, en vez de recortar a la mitad un pedido de plata.
+    <div className="flex items-center gap-2 border-b border-border bg-card/60 px-2 py-1 text-sm sm:gap-3 sm:px-4 sm:py-2">
       <Heart className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-muted-foreground">{t('text')}</p>
+      <p className="min-w-0 flex-1 truncate text-muted-foreground">
+        <span className="sm:hidden">{t('textShort')}</span>
+        <span className="hidden truncate sm:block">{t('text')}</span>
+      </p>
       <Button asChild size="sm" variant="secondary" className="shrink-0">
         <Link href="/landing#colaborar">{t('cta')}</Link>
       </Button>
@@ -65,7 +70,8 @@ export function SupportBanner() {
         type="button"
         onClick={dismiss}
         aria-label={t('dismiss')}
-        className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+        // 44 px táctil; con mouse vuelve al tamaño compacto de siempre.
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground pointer-fine:size-7"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

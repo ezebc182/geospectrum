@@ -34,8 +34,10 @@ export function AreaHeader() {
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="font-data text-xs text-muted-foreground">
+    // min-w-0: a 360 px el nombre del área se recorta en vez de empujar al
+    // resto del header; el rótulo solo entra desde sm.
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="hidden font-data text-xs text-muted-foreground sm:inline">
         {t('monitoringStation')}
       </span>
       <AreaSelector onAreaChange={handleAreaChange} />

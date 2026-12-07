@@ -3,7 +3,7 @@
  * Link. El dropdown de Radix se abre por teclado (jsdom-estable).
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { SWRConfig } from 'swr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -92,5 +92,17 @@ describe('StationQuickSearch', () => {
     expect(screen.getByText('Sin coincidencias en el catálogo')).toBeTruthy();
     const full = screen.getByText('Búsqueda completa de estaciones…').closest('a');
     expect(full?.getAttribute('href')).toBe('/stations');
+  });
+});
+
+describe('StationQuickSearch — target táctil (F1 de app-mobile-first)', () => {
+  it('el trigger mide 44 × 44 px con puntero táctil y centra el ícono', async () => {
+    renderQuickSearch();
+    // Deja resolver el fetch del catálogo (SWR) dentro de act.
+    await act(async () => {});
+    expect(screen.getByLabelText('Buscar estación para navegar')).toHaveClass(
+      'pointer-coarse:size-11',
+      'justify-center',
+    );
   });
 });

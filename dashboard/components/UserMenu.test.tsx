@@ -137,3 +137,14 @@ describe('UserMenu — toggle de tema', () => {
     expect(setThemeMock).toHaveBeenCalledWith('light');
   });
 });
+
+describe('UserMenu — target táctil (F1 de app-mobile-first)', () => {
+  it('el trigger declara 44 px de alto mínimo con puntero táctil', () => {
+    render(
+      <NextIntlClientProvider locale="es" messages={es}>
+        <UserMenu />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole('button')).toHaveClass('pointer-coarse:min-h-11');
+  });
+});
