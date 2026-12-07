@@ -12,6 +12,9 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // La auditoría mobile corre contra prod con su propia config
+  // (e2e/mobile/playwright.mobile.config.ts), no con el stack local.
+  testIgnore: 'mobile/**',
   timeout: 60_000,
   fullyParallel: false,
   retries: 0,

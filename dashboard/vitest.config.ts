@@ -15,7 +15,8 @@ export default defineConfig({
     // Los specs de e2e/ son de Playwright (otro runner, requieren el stack
     // vivo): sin esta exclusión `vitest run` intentaría ejecutarlos y
     // fallaría al importar '@playwright/test'.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    // Los `*.test.ts` de e2e/ son lógica pura del auditor y sí van a vitest.
+    exclude: [...configDefaults.exclude, 'e2e/**/*.spec.ts'],
   },
   resolve: {
     alias: {

@@ -1,0 +1,16 @@
+{
+  "route": "/landing",
+  "header": {
+    "width": 1280,
+    "height": 84
+  },
+  "sidebarTrigger": null,
+  "buttons": {
+    "default": {
+      "width": 58,
+      "height": 44
+    },
+    "sm": null,
+    "icon-sm": null
+  }
+}
