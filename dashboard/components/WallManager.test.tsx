@@ -112,13 +112,13 @@ describe('WallManager', () => {
     await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalled());
     fireEvent.change(screen.getByPlaceholderText('Mi muro'), { target: { value: 'Repetido' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(screen.getByText('Ya tenés un muro con ese nombre')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Ya tiene un muro con ese nombre')).toBeTruthy());
   });
 
   it('sin sesión (listWalls null) muestra el aviso y deshabilita guardar', async () => {
     arrange(null);
     renderManager();
-    await waitFor(() => expect(screen.getByText('Iniciá sesión para guardar muros')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Inicie sesión para guardar muros')).toBeTruthy());
     expect((screen.getByRole('button', { name: 'Guardar' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -139,7 +139,7 @@ describe('WallManager', () => {
     await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalled());
     fireEvent.change(screen.getByPlaceholderText('Mi muro'), { target: { value: 'Nuevo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(screen.getByText('Iniciá sesión para guardar muros')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Inicie sesión para guardar muros')).toBeTruthy());
     expect(screen.queryByText('Guardado')).toBeNull();
     // Tampoco revalidó la lista: no hubo persistencia real.
     expect(wallsMock.listWalls).toHaveBeenCalledTimes(1);
@@ -155,7 +155,7 @@ describe('WallManager', () => {
       expect((screen.getByPlaceholderText('Mi muro') as HTMLInputElement).value).toBe('Andes')
     );
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar muro' }));
-    await waitFor(() => expect(screen.getByText('Iniciá sesión para guardar muros')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Inicie sesión para guardar muros')).toBeTruthy());
     // El muro sigue seleccionado y la lista no se revalidó (mismo criterio
     // que el fallo por excepción, más abajo).
     expect(screen.getByRole('button', { name: 'Eliminar muro' })).toBeTruthy();

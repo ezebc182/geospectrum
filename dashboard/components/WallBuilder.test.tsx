@@ -186,7 +186,7 @@ describe('WallBuilder', () => {
     expect(withGroup.columns[0].groups).toHaveLength(2);
   });
 
-  it('el selector de grupo es accesible por teclado (foco + Enter activa el grupo)', () => {
+  it('el selector de grupo es un botón explícito con aria-pressed, no la tarjeta entera', () => {
     const layout: WallLayout = {
       columns: [
         {
@@ -202,10 +202,17 @@ describe('WallBuilder', () => {
     // El armador arranca con { col: 0, group: 0 } activo — enfocar y activar
     // por teclado el segundo grupo (AMÉRICA) y confirmar que "Agregar" desde
     // el catálogo cae ahí, no en el grupo por defecto.
+    // Botón explícito en el encabezado (no la tarjeta entera como role=button,
+    // que anidaba controles interactivos). Un <button> nativo dispara click con
+    // Enter/Espacio, así que el click cubre el camino de teclado.
+    expect(screen.getAllByTestId('builder-group').some((el) => el.hasAttribute('role'))).toBe(false);
     const groupSelectors = screen.getAllByRole('button', { name: 'Elegir grupo' });
     expect(groupSelectors).toHaveLength(2);
-    groupSelectors[1].focus();
-    fireEvent.keyDown(groupSelectors[1], { key: 'Enter' });
+    expect(groupSelectors.map((b) => b.tagName)).toEqual(['BUTTON', 'BUTTON']);
+    expect(groupSelectors.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(groupSelectors[1].className).toContain('min-h-11');
+    fireEvent.click(groupSelectors[1]);
+    expect(groupSelectors.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
 
     const limaRow = screen.getByText('Lima').closest('li')!;
     fireEvent.click(within(limaRow).getByRole('button'));
