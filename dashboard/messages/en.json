@@ -473,7 +473,14 @@
           "customPlace": "free place, no fixed station",
           "duplicateChannel": "same channel as another card",
           "overLimit": "exceeds the 120-strip maximum"
-        }
+        },
+        "wallActions": "Wall actions",
+        "rename": "Rename",
+        "deleteConfirmTitle": "Delete “{name}”?",
+        "deleteConfirmBody": "The wall is deleted forever. This cannot be undone.",
+        "deleteConfirmAction": "Delete",
+        "cancel": "Cancel",
+        "autosaveInvalid": "The server rejected the change: {detail}"
       }
     }
   },

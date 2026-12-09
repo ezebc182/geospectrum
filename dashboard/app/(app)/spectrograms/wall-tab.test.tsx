@@ -1,6 +1,6 @@
 /**
  * Pestañas de /spectrograms: Muro es el default y Editor monta el
- * WallManager actual. La pestaña Tarjetas se retiró en F4 (?tab=cards → wall).
+ * WallEditor actual. La pestaña Tarjetas se retiró en F4 (?tab=cards → wall).
  * Un tab inactivo NO se monta (sin tiras vivas escondidas).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,8 +24,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathnameMock.current,
 }));
 
-vi.mock('@/components/WallManager', () => ({
-  WallManager: ({ initialWallId }: { initialWallId?: string }) => (
+vi.mock('@/components/WallEditor', () => ({
+  WallEditor: ({ initialWallId }: { initialWallId?: string }) => (
     <div data-testid="wall-manager" data-initial-wall={initialWallId ?? ''} />
   ),
 }));

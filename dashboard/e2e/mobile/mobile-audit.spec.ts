@@ -39,6 +39,7 @@ const AUTH_ROUTES = [
   '/',
   '/spectrograms',
   '/spectrograms?tab=wall',
+  '/spectrograms?tab=editor',
   '/globe',
   '/feedback',
   '/explore',

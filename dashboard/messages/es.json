@@ -473,7 +473,14 @@
           "customPlace": "lugar libre, sin estación fija",
           "duplicateChannel": "mismo canal que otra tarjeta",
           "overLimit": "supera el máximo de 120 tiras"
-        }
+        },
+        "wallActions": "Acciones del muro",
+        "rename": "Renombrar",
+        "deleteConfirmTitle": "¿Eliminar «{name}»?",
+        "deleteConfirmBody": "El muro se borra para siempre. Esta acción no se puede deshacer.",
+        "deleteConfirmAction": "Eliminar",
+        "cancel": "Cancelar",
+        "autosaveInvalid": "El servidor rechazó el cambio: {detail}"
       }
     }
   },

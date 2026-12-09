@@ -7,14 +7,16 @@ import { SWRConfig, useSWRConfig, type ScopedMutator } from 'swr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import es from '@/messages/es.json';
 import { ApiStatusError } from '@/lib/auth';
-import { WallManager } from './WallManager';
+import { WallEditor } from './WallEditor';
 
 const LAYOUT = {
   columns: [{ groups: [{ title: 'ASIA', channels: [{ channel: 'IU.MAJO.00.BHZ', label: 'Tokyo' }] }] }],
   showMetrics: false,
 };
 
-const { wallsMock, apiMock } = vi.hoisted(() => ({
+const { wallsMock, apiMock, media } = vi.hoisted(() => ({
+  // ≥ 1024 px por defecto (la preview solo existe en escritorio).
+  media: { desktop: true },
   wallsMock: {
     listWalls: vi.fn(),
     createWall: vi.fn(),
@@ -31,7 +33,11 @@ const { wallsMock, apiMock } = vi.hoisted(() => ({
 vi.mock('@/lib/walls', () => wallsMock);
 vi.mock('@/lib/api', () => ({ seismicAPI: apiMock }));
 // WallBuilder usa useIsMobile (hoja vs. dropdown) y jsdom no trae matchMedia: escritorio.
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+// useMediaQuery decide la preview (≥ 1024 px); cada test puede bajar a móvil.
+vi.mock('@/hooks/use-mobile', () => ({
+  useIsMobile: () => !media.desktop,
+  useMediaQuery: () => media.desktop,
+}));
 vi.mock('./SpectronetWall', () => ({
   SpectronetWall: ({ wall }: { wall: { name: string } }) => (
     <div data-testid="preview-wall">{wall.name}</div>
@@ -52,7 +58,7 @@ function renderManager(initialWallId?: string) {
       <ToastProvider>
         <SWRConfig value={{ provider: () => new Map() }}>
         <SwrHandle />
-        <WallManager initialWallId={initialWallId} />
+        <WallEditor initialWallId={initialWallId} />
       </SWRConfig>
     </ToastProvider>
     </NextIntlClientProvider>
@@ -62,7 +68,14 @@ function renderManager(initialWallId?: string) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  media.desktop = true;
 });
+
+/** Eliminar pide confirmación: abre el diálogo y confirma. */
+function confirmDelete() {
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar muro' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+}
 
 /** Entradas del catálogo completo de subestaciones (PR-W3). */
 const CATALOG = [
@@ -82,7 +95,7 @@ function arrange(walls: unknown[] | null = [], catalog: unknown[] = CATALOG) {
   apiMock.getStationCatalog.mockResolvedValue(catalog);
 }
 
-describe('WallManager', () => {
+describe('WallEditor', () => {
   it('deep link ?tab=editor&wall=<id propio>: abre ese muro cargado', async () => {
     arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
     renderManager('w1');
@@ -169,7 +182,7 @@ describe('WallManager', () => {
     await waitFor(() =>
       expect((screen.getByPlaceholderText('Mi muro') as HTMLInputElement).value).toBe('Andes')
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar muro' }));
+    confirmDelete();
     await waitFor(() => expect(screen.getByText('Inicie sesión para guardar muros')).toBeTruthy());
     // El muro sigue seleccionado y la lista no se revalidó (mismo criterio
     // que el fallo por excepción, más abajo).
@@ -186,12 +199,45 @@ describe('WallManager', () => {
     await waitFor(() =>
       expect((screen.getByPlaceholderText('Mi muro') as HTMLInputElement).value).toBe('Andes')
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Eliminar muro' }));
+    confirmDelete();
     await waitFor(() => expect(screen.getByText('No se pudo guardar el muro')).toBeTruthy());
     // El muro sigue seleccionado: el botón Eliminar (solo visible con una
     // selección != 'new') sigue en pantalla y listWalls no se revalidó.
     expect(screen.getByRole('button', { name: 'Eliminar muro' })).toBeTruthy();
     expect(wallsMock.listWalls).toHaveBeenCalledTimes(1);
+  });
+
+  it('Eliminar sin confirmar no borra; confirmado, borra y vuelve a "nuevo"', async () => {
+    arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
+    wallsMock.deleteWall.mockResolvedValue(true);
+    renderManager('w1');
+    await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Andes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar muro' }));
+    expect(wallsMock.deleteWall).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    await waitFor(() => expect(wallsMock.deleteWall).toHaveBeenCalledWith('w1'));
+    await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue(''));
+  });
+
+  it('Renombrar lleva el foco al nombre del muro', async () => {
+    arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
+    renderManager('w1');
+    await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Andes'));
+    fireEvent.click(screen.getByRole('button', { name: 'Renombrar' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Nombre del muro'));
+  });
+
+  it('en el teléfono (< 1024 px) NO se monta la preview en vivo', async () => {
+    media.desktop = false;
+    arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
+    renderManager('w1');
+    await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Andes'));
+    // Un tick extra por si la preview perezosa resolviera tarde.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByTestId('preview-wall')).toBeNull();
+    expect(screen.queryByText('Vista previa')).toBeNull();
   });
 
   // --- catálogo completo de subestaciones (PR-W3) -------------------------
@@ -435,5 +481,22 @@ describe('WallManager', () => {
     await waitFor(() => expect(autosaveStatus().textContent).toBe('Este muro ya no existe'), SLOW);
     expect(wallsMock.createWall).not.toHaveBeenCalled();
     expect(columnCount()).toBe(2);
+  });
+
+  it('422 ⇒ muestra el motivo del servidor y conserva lo editado en pantalla', async () => {
+    wallsMock.updateWall.mockRejectedValueOnce(new ApiStatusError(422, 'Canal fuera del catálogo: XX.FAKE..BHZ'));
+    await openAndes();
+    addColumn();
+    await waitFor(
+      () => expect(autosaveStatus().textContent).toContain('Canal fuera del catálogo: XX.FAKE..BHZ'),
+      SLOW
+    );
+    // Dejar correr efectos y revalidaciones: lo editado NO se re-siembra con el layout del servidor.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(columnCount()).toBe(2);
+    expect(autosaveStatus().textContent).toContain('Canal fuera del catálogo: XX.FAKE..BHZ');
+    expect((screen.getByPlaceholderText('Mi muro') as HTMLInputElement).value).toBe('Andes');
   });
 });

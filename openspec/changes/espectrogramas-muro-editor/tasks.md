@@ -78,12 +78,12 @@ Las tareas 1.3 (implementación) y 7.1 (cableado del import) materializan esto.
 
 ## F5: Editor mobile-first (frontend)
 
-- [ ] 5.1 Partir `dashboard/components/WallManager.tsx` en `WallEditor.tsx` (estado + autoguardado con `hooks/use-wall-autosave`, sin cambios de lógica) y `WallActions.tsx` (móvil: `Sheet` con Nuevo/Renombrar/Duplicar/Eliminar; desktop: barra de botones; Eliminar pide confirmación). Mover/ajustar los tests de `WallManager` a `WallEditor.test.tsx` / `WallActions.test.tsx`.
-- [ ] 5.2 `dashboard/components/WallBuilder.tsx`: < 640 px una columna por vez con `ColumnChips`; catálogo en hoja (ya existe); ≥ 1024 px catálogo lateral; todo control ≥ 44 px, sin acciones solo-hover. DnD táctil y "Mover a…" intactos (tests existentes en verde).
-- [ ] 5.3 Preview `SpectronetWall` en el Editor solo ≥ 1024 px y lazy. Test: con `useIsMobile` → true no se monta la preview.
-- [ ] 5.4 422 del autoguardado: mostrar el `detail` y conservar lo editado en pantalla. Test en `WallEditor.test.tsx` con mock 422.
-- [ ] 5.5 `page.tsx`: tab `editor` usa `WallEditor` (deja de envolver `WallManager`). `e2e/mobile`: agregar `/spectrograms?tab=editor` (360 px, sin scroll X, ≥ 44 px); actualizar baseline. Textos con paridad.
-- [ ] 5.6 Verificación por mutación: Eliminar sin confirmación; descartar el estado local ante 422; montar la preview en móvil. Luego `vitest run` y `tsc --noEmit` verdes.
+- [x] 5.1 Partir `dashboard/components/WallManager.tsx` en `WallEditor.tsx` (estado + autoguardado con `hooks/use-wall-autosave`, sin cambios de lógica) y `WallActions.tsx` (móvil: `Sheet` con Nuevo/Renombrar/Duplicar/Eliminar; desktop: barra de botones; Eliminar pide confirmación). Mover/ajustar los tests de `WallManager` a `WallEditor.test.tsx` / `WallActions.test.tsx`.
+- [x] 5.2 `dashboard/components/WallBuilder.tsx`: < 640 px una columna por vez con `ColumnChips`; catálogo en hoja (ya existe); ≥ 1024 px catálogo lateral; todo control ≥ 44 px, sin acciones solo-hover. DnD táctil y "Mover a…" intactos (tests existentes en verde).
+- [x] 5.3 Preview `SpectronetWall` en el Editor solo ≥ 1024 px y lazy. Test: con `useIsMobile` → true no se monta la preview.
+- [x] 5.4 422 del autoguardado: mostrar el `detail` y conservar lo editado en pantalla. Test en `WallEditor.test.tsx` con mock 422.
+- [x] 5.5 `page.tsx`: tab `editor` usa `WallEditor` (deja de envolver `WallManager`). `e2e/mobile`: agregar `/spectrograms?tab=editor` (360 px, sin scroll X, ≥ 44 px); actualizar baseline. Textos con paridad. _(Ruta agregada a `AUTH_ROUTES`; el baseline `summary.authenticated.json` se regenera con la corrida real contra prod después del deploy: no se puede medir sin el sitio desplegado.)_
+- [x] 5.6 Verificación por mutación: Eliminar sin confirmación; descartar el estado local ante 422; montar la preview en móvil. Luego `vitest run` y `tsc --noEmit` verdes.
 - [ ] 5.7 **QA visual del usuario** — teléfono, `https://geospectrum.org/spectrograms?tab=editor&wall=<id de un muro propio>`: (a) sin scroll horizontal; (b) botón de acciones abre hoja y cada acción funciona con un toque; (c) una columna por vez con chips; (d) arrastre táctil (long-press) y "Mover a…" siguen funcionando y se autoguardan (recargar y ver el cambio); (e) eliminar pide confirmación; (f) en desktop aparece la preview en vivo, en el teléfono no.
 
 ## F6: Plantillas del sistema (back + front)

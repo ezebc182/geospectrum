@@ -1,24 +1,29 @@
 'use client';
 
 /**
- * Gestión de muros guardados (spec §2): lista + armador + preview en vivo.
+ * Editor de muros (F5, ex WallManager): lista + acciones + armador, y la
+ * preview en vivo solo en escritorio (≥ 1024 px) y con carga perezosa: en el
+ * teléfono no se abre ningún WebSocket desde el Editor.
  * El outcome de guardado se guarda como CLAVE i18n (patrón del repo), no
  * como texto resuelto. El muro "Global" no es editable: solo se duplica.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useToast } from '@/components/ui/toast';
 import useSWR, { useSWRConfig } from 'swr';
 import { seismicAPI } from '@/lib/api';
 import { ApiStatusError } from '@/lib/auth';
 import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
+import { useMediaQuery } from '@/hooks/use-mobile';
 import { useWallAutosave } from '@/hooks/use-wall-autosave';
 import type { Wall, WallLayout } from '@/lib/types';
 import { createEmptyLayout, stripGroupKeys, withGroupKeys } from '@/lib/wall-editor';
 import { createWall, deleteWall, listWalls, updateWall } from '@/lib/walls';
-import { SpectronetWall } from './SpectronetWall';
+import { WallActions } from './WallActions';
 import { WallBuilder, type CatalogItem } from './WallBuilder';
+
+const SpectronetWall = lazy(() => import('./SpectronetWall').then((m) => ({ default: m.SpectronetWall })));
 
 const CITY_NAME_BY_ID = new Map(HIGH_RISK_SEISMIC_CITIES.map((c) => [c.id, c.name]));
 
@@ -32,7 +37,7 @@ interface PendingDuplicate {
   layout: WallLayout;
 }
 
-export function WallManager({ initialWallId }: { initialWallId?: string } = {}) {
+export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
   const { notify } = useToast();
   const t = useTranslations('charts.spectrogramsPage.wall');
   const { data: walls, mutate } = useSWR('walls-list', () => listWalls(), {
@@ -66,6 +71,8 @@ export function WallManager({ initialWallId }: { initialWallId?: string } = {}) 
   const [loadedId, setLoadedId] = useState<'new' | string | null>(null);
 
   const noSession = walls === null;
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   // El label es lo que ve el usuario Y lo que se persiste en el muro, por eso
   // incluye la estación: dos tiras de Santiago que dijeran solo "Santiago"
@@ -222,20 +229,15 @@ export function WallManager({ initialWallId }: { initialWallId?: string } = {}) 
   };
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold">{t('wallsTitle')}</span>
-        <button type="button" className="rounded border border-border px-2 py-1 text-xs" onClick={() => setSelectedId('new')}>
-          {t('newWall')}
-        </button>
-        <button type="button" className="rounded border border-border px-2 py-1 text-xs" onClick={handleDuplicate}>
-          {t('duplicate')}
-        </button>
         {(walls ?? []).map((wall) => (
           <button
             key={wall.id}
             type="button"
-            className={`rounded border px-2 py-1 text-xs ${selectedId === wall.id ? 'border-teal-500' : 'border-border'}`}
+            aria-pressed={selectedId === wall.id}
+            className={`min-h-11 max-w-full truncate rounded border px-3 text-sm ${selectedId === wall.id ? 'border-teal-500' : 'border-border'}`}
             onClick={() => setSelectedId(wall.id)}
           >
             {wall.name}
@@ -243,11 +245,21 @@ export function WallManager({ initialWallId }: { initialWallId?: string } = {}) 
         ))}
       </div>
 
+      <WallActions
+        canEdit={selectedId !== 'new'}
+        wallName={savedName}
+        onNew={() => setSelectedId('new')}
+        onRename={() => nameInputRef.current?.focus()}
+        onDuplicate={handleDuplicate}
+        onDelete={handleDelete}
+      />
+
       {noSession && <p className="text-sm text-amber-500">{t('needSession')}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         <input
-          className="w-56 rounded border border-border bg-background px-2 py-1 text-sm"
+          ref={nameInputRef}
+          className="min-h-11 w-full rounded border border-border bg-background px-2 py-1 text-base sm:w-56 sm:text-sm"
           aria-label={t('name')}
           placeholder={t('namePlaceholder')}
           value={name}
@@ -256,7 +268,7 @@ export function WallManager({ initialWallId }: { initialWallId?: string } = {}) 
         />
         <button
           type="button"
-          className="rounded bg-teal-600 px-3 py-1 text-sm text-white disabled:opacity-40"
+          className="min-h-11 rounded bg-teal-600 px-3 py-1 text-sm text-white disabled:opacity-40"
           disabled={
             noSession || saving || !name.trim() || (selectedId !== 'new' && name.trim() === savedName)
           }
@@ -264,16 +276,15 @@ export function WallManager({ initialWallId }: { initialWallId?: string } = {}) 
         >
           {saving ? t('saving') : t('save')}
         </button>
-        {selectedId !== 'new' && (
-          <button type="button" className="rounded border border-destructive px-2 py-1 text-xs text-destructive" onClick={handleDelete}>
-            {t('delete')}
-          </button>
-        )}
         <span data-testid="autosave-status" role="status" aria-live="polite" className="flex items-center gap-2 text-xs">
           {autosave.status === 'saving' && <span className="text-muted-foreground">{t('saving')}</span>}
           {autosave.status === 'saved' && <span className="text-muted-foreground">{t('saved')}</span>}
           {autosave.status === 'needSession' && <span className="text-destructive">{t('needSession')}</span>}
           {autosave.status === 'notFound' && <span className="text-destructive">{t('wallGone')}</span>}
+          {/* 422: el motivo del servidor, como texto; lo editado sigue en pantalla y el próximo cambio reintenta. */}
+          {autosave.status === 'invalid' && (
+            <span className="text-destructive">{t('autosaveInvalid', { detail: autosave.detail ?? '' })}</span>
+          )}
           {autosave.status === 'error' && (
             <>
               <span className="text-destructive">{t('autosaveError')}</span>
@@ -293,12 +304,16 @@ export function WallManager({ initialWallId }: { initialWallId?: string } = {}) 
 
       <WallBuilder layout={layout} onChange={handleLayoutChange} catalog={catalog} />
 
-      <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{t('preview')}</div>
-        <div className="rounded-md border border-border bg-black">
-          <SpectronetWall wall={{ id: 'preview', name: name || t('namePlaceholder'), layout }} stripWidth={240} stripHeight={28} />
+      {isDesktop && (
+        <div>
+          <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{t('preview')}</div>
+          <div className="rounded-md border border-border bg-black">
+            <Suspense fallback={null}>
+              <SpectronetWall wall={{ id: 'preview', name: name || t('namePlaceholder'), layout }} stripWidth={240} stripHeight={28} />
+            </Suspense>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

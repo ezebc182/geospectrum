@@ -107,7 +107,7 @@ describe('WallBuilder', () => {
   });
 
   it('la búsqueda encuentra por código de estación aunque el label no lo diga', () => {
-    // El label lo arma WallManager como "Ciudad · ESTACIÓN", pero el filtro
+    // El label lo arma WallEditor como "Ciudad · ESTACIÓN", pero el filtro
     // NO puede depender de eso: si mañana el label cambia (o la estación no
     // entra en él, como cuando el SCNL viene sin código), el usuario que
     // escribe "NNA" tiene que seguir encontrando su subestación. Este caso
@@ -492,14 +492,31 @@ describe('WallBuilder', () => {
       }
     });
 
-    it('catálogo inline solo desde md y botón de hoja solo en móvil; columnas en carrusel con snap', () => {
+    it('catálogo lateral solo desde lg (≥ 1024 px) y botón de hoja debajo; columnas en carrusel con snap', () => {
       renderBuilder(THREE_COLUMNS);
-      expect(screen.getByTestId('wall-catalog').closest('.hidden.md\\:block')).not.toBeNull();
-      expect(screen.getByRole('button', { name: 'Agregar canales (a: ANDES)' }).className).toContain('md:hidden');
+      expect(screen.getByTestId('wall-catalog').closest('.hidden.lg\\:block')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Agregar canales (a: ANDES)' }).className).toContain('lg:hidden');
       const column = screen.getByRole('region', { name: 'Columna 1' });
-      for (const cls of ['w-[85vw]', 'shrink-0', 'snap-start', 'md:w-64']) expect(column.className).toContain(cls);
+      for (const cls of ['w-[85vw]', 'shrink-0', 'snap-start', 'md:w-64', 'max-sm:w-full']) expect(column.className).toContain(cls);
       expect(column.parentElement!.className).toContain('snap-x');
       expect(column.parentElement!.className).toContain('snap-mandatory');
+    });
+
+    it('< 640 px: una columna por vez elegida con chips; las demás se ocultan solo en sm-', () => {
+      renderBuilder(THREE_COLUMNS);
+      const chips = screen.getByRole('group', { name: W.columnsNav });
+      expect(chips.className).toContain('sm:hidden');
+      const col = (n: number) => screen.getByRole('region', { name: `Columna ${n}` });
+      expect(col(1).className).not.toContain('max-sm:hidden');
+      expect(col(2).className).toContain('max-sm:hidden');
+      expect(col(3).className).toContain('max-sm:hidden');
+
+      fireEvent.click(within(chips).getByRole('button', { name: 'Columna 3' }));
+      expect(within(chips).getByRole('button', { name: 'Columna 3' }).getAttribute('aria-pressed')).toBe('true');
+      expect(col(3).className).not.toContain('max-sm:hidden');
+      expect(col(1).className).toContain('max-sm:hidden');
+      // La columna elegida es también el destino de "Agregar": su primer grupo.
+      expect(screen.getByRole('button', { name: 'Agregar canales (a: PACÍFICO)' })).toBeTruthy();
     });
   });
 });
