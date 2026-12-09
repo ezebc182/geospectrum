@@ -22,10 +22,14 @@ export function readWallSelection(search: string, stored: string | null): string
 export function resolveWall(
   selectedId: string,
   userWalls: Wall[] | null | undefined,
-  globalWall: WallResponse | undefined
+  globalWall: WallResponse | undefined,
+  // Tercer origen (F6): plantillas del sistema, ids `region-*`
+  templates?: WallResponse[] | null
 ): WallResponse | undefined {
   if (selectedId !== GLOBAL_WALL_ID) {
-    const match = userWalls?.find((wall) => wall.id === selectedId);
+    const match =
+      userWalls?.find((wall) => wall.id === selectedId) ??
+      templates?.find((wall) => wall.id === selectedId);
     if (match) return match;
   }
   // Fallback deliberado: id desconocido/borrado → Global, la cartelera nunca en blanco

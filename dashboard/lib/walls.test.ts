@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiStatusError } from './auth';
-import { createWall, deleteWall, listWalls, updateWall } from './walls';
+import { copyWallTemplate, createWall, deleteWall, getWallTemplates, listWalls, updateWall } from './walls';
 
 const LAYOUT = { columns: [{ groups: [] }], showMetrics: false };
 
@@ -69,5 +69,32 @@ describe('updateWall init', () => {
     const [, init] = spy.mock.calls[0] as [string, RequestInit];
     expect(init.keepalive).toBeUndefined();
     expect(init.method).toBe('PUT');
+  });
+});
+
+describe('plantillas', () => {
+  it('getWallTemplates pide GET /walls/templates', async () => {
+    const spy = mockFetch(200, [{ id: 'global', name: 'Global', layout: LAYOUT }]);
+    expect(await getWallTemplates()).toHaveLength(1);
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/walls\/templates$/);
+    expect(init.method).toBeUndefined();
+  });
+
+  it('copyWallTemplate hace POST al id SIN mandar layout (lo arma el servidor)', async () => {
+    const spy = mockFetch(201, { id: 'w9', name: 'Sud', layout: LAYOUT, rejected: [] });
+    const created = await copyWallTemplate('region-sudamerica');
+    expect(created?.id).toBe('w9');
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/walls\/templates\/region-sudamerica\/use$/);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeUndefined();
+  });
+
+  it('copyWallTemplate sin sesión devuelve null; 404 lanza', async () => {
+    mockFetch(401);
+    expect(await copyWallTemplate('global')).toBeNull();
+    mockFetch(404, { detail: 'Template x not found' });
+    await expect(copyWallTemplate('x')).rejects.toBeInstanceOf(ApiStatusError);
   });
 });

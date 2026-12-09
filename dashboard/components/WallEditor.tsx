@@ -6,6 +6,8 @@
  * teléfono no se abre ningún WebSocket desde el Editor.
  * El outcome de guardado se guarda como CLAVE i18n (patrón del repo), no
  * como texto resuelto. El muro "Global" no es editable: solo se duplica.
+ * F6: `?wall=global|region-*` abre la plantilla en SOLO LECTURA (sin armador
+ * ni nombre editable, sin autoguardado) con CTA "Usar plantilla".
  */
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,7 +21,7 @@ import { useMediaQuery } from '@/hooks/use-mobile';
 import { useWallAutosave } from '@/hooks/use-wall-autosave';
 import type { Wall, WallLayout } from '@/lib/types';
 import { createEmptyLayout, stripGroupKeys, withGroupKeys } from '@/lib/wall-editor';
-import { createWall, deleteWall, listWalls, updateWall } from '@/lib/walls';
+import { copyWallTemplate, createWall, deleteWall, getWallTemplates, listWalls, updateWall } from '@/lib/walls';
 import { WallActions } from './WallActions';
 import { WallBuilder, type CatalogItem } from './WallBuilder';
 
@@ -27,7 +29,7 @@ const SpectronetWall = lazy(() => import('./SpectronetWall').then((m) => ({ defa
 
 const CITY_NAME_BY_ID = new Map(HIGH_RISK_SEISMIC_CITIES.map((c) => [c.id, c.name]));
 
-type SaveOutcome = 'saved' | 'nameTaken' | 'invalidLayout' | 'saveError' | 'needSession' | null;
+type SaveOutcome = 'saved' | 'nameTaken' | 'invalidLayout' | 'saveError' | 'needSession' | 'useTemplateError' | null;
 
 /** Copia pendiente de aplicar en el próximo pase del efecto de selección
  * (spec §2 duplicar): evitar un setTimeout(0), frágil en jsdom, para pisar
@@ -45,6 +47,9 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
   });
   const { mutate: globalMutate } = useSWRConfig();
   const { data: globalWall } = useSWR('walls-global', () => seismicAPI.getGlobalWall(), {
+    revalidateOnFocus: false,
+  });
+  const { data: templates, error: templatesError } = useSWR('walls-templates', () => getWallTemplates(), {
     revalidateOnFocus: false,
   });
   // Catálogo COMPLETO de subestaciones (PR-W3): las 75 candidatas que el
@@ -124,18 +129,18 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
       setLoadedId('new');
       return;
     }
-    const wall = walls?.find((w) => w.id === selectedId);
+    const wall = walls?.find((w) => w.id === selectedId) ?? templates?.find((w) => w.id === selectedId);
     if (wall) {
       setName(wall.name);
       setLayout(withGroupKeys(wall.layout));
       setLoadedId(selectedId);
-    } else if (walls !== undefined) {
-      // Id ajeno, Global o borrado: nunca editar algo que no es propio.
+    } else if (walls !== undefined && (templates !== undefined || templatesError)) {
+      // Id ajeno o borrado: nunca editar algo que no es propio.
       setSelectedId('new');
     }
     // Deliberadamente sin `pendingDuplicate` en deps (ver comentario arriba).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, walls, loadedId]);
+  }, [selectedId, walls, templates, templatesError, loadedId]);
 
   // Aplica la copia pendiente (si hay) UNA vez que selectedId ya está en
   // 'new' y el efecto de arriba corrió (o no hizo nada por haber copia
@@ -148,6 +153,8 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
     setPendingDuplicate(null);
   }, [selectedId, pendingDuplicate]);
 
+  // Plantilla del sistema elegida: solo lectura (los ids propios son UUID, nunca chocan).
+  const template = walls?.some((w) => w.id === selectedId) ? undefined : templates?.find((w) => w.id === selectedId);
   const savedName = walls?.find((w) => w.id === selectedId)?.name ?? '';
   const onAutosaved = useCallback(
     (saved: Wall) => {
@@ -159,7 +166,7 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
     [mutate, globalMutate]
   );
   const autosave = useWallAutosave({
-    wallId: selectedId !== 'new' && loadedId === selectedId ? selectedId : null,
+    wallId: selectedId !== 'new' && !template && loadedId === selectedId ? selectedId : null,
     savedName,
     layout,
     onSaved: onAutosaved,
@@ -222,10 +229,30 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
   const handleDuplicate = () => {
     // Duplica el muro seleccionado; con "nuevo" seleccionado duplica el Global
     // (spec §2: "duplicar un muro existente (incluido duplicar el default)")
-    const source = selectedId === 'new' ? globalWall : walls?.find((w) => w.id === selectedId);
+    const source = selectedId === 'new' ? globalWall : (walls?.find((w) => w.id === selectedId) ?? template);
     if (!source) return;
     setPendingDuplicate({ name: `${source.name} (copia)`, layout: source.layout });
     setSelectedId('new');
+  };
+
+  const handleUseTemplate = async () => {
+    if (!template) return;
+    setSaving(true);
+    setOutcome(null);
+    try {
+      const created = await copyWallTemplate(template.id);
+      if (!created) {
+        setOutcome('needSession');
+        return;
+      }
+      await mutate((list) => [...(list ?? []), created], { revalidate: false });
+      void globalMutate('broadcast-user-walls');
+      setSelectedId(created.id);
+    } catch {
+      setOutcome('useTemplateError');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -246,7 +273,7 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
       </div>
 
       <WallActions
-        canEdit={selectedId !== 'new'}
+        canEdit={selectedId !== 'new' && !template}
         wallName={savedName}
         onNew={() => setSelectedId('new')}
         onRename={() => nameInputRef.current?.focus()}
@@ -256,6 +283,20 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
 
       {noSession && <p className="text-sm text-amber-500">{t('needSession')}</p>}
 
+      {template && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border p-3">
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('templateReadOnly')}</p>
+          <button
+            type="button"
+            className="min-h-11 rounded bg-teal-600 px-3 py-1 text-sm text-white disabled:opacity-40"
+            disabled={noSession || saving}
+            onClick={handleUseTemplate}
+          >
+            {t('useTemplate')}
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <input
           ref={nameInputRef}
@@ -263,19 +304,22 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
           aria-label={t('name')}
           placeholder={t('namePlaceholder')}
           value={name}
+          readOnly={Boolean(template)}
           maxLength={120}
           onChange={(e) => setName(e.target.value)}
         />
-        <button
-          type="button"
-          className="min-h-11 rounded bg-teal-600 px-3 py-1 text-sm text-white disabled:opacity-40"
-          disabled={
-            noSession || saving || !name.trim() || (selectedId !== 'new' && name.trim() === savedName)
-          }
-          onClick={handleSave}
-        >
-          {saving ? t('saving') : t('save')}
-        </button>
+        {!template && (
+          <button
+            type="button"
+            className="min-h-11 rounded bg-teal-600 px-3 py-1 text-sm text-white disabled:opacity-40"
+            disabled={
+              noSession || saving || !name.trim() || (selectedId !== 'new' && name.trim() === savedName)
+            }
+            onClick={handleSave}
+          >
+            {saving ? t('saving') : t('save')}
+          </button>
+        )}
         <span data-testid="autosave-status" role="status" aria-live="polite" className="flex items-center gap-2 text-xs">
           {autosave.status === 'saving' && <span className="text-muted-foreground">{t('saving')}</span>}
           {autosave.status === 'saved' && <span className="text-muted-foreground">{t('saved')}</span>}
@@ -302,7 +346,19 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
         {outcome && outcome !== 'saved' && <span className="text-xs text-destructive">{t(outcome)}</span>}
       </div>
 
-      <WallBuilder layout={layout} onChange={handleLayoutChange} catalog={catalog} />
+      {template ? (
+        // Solo lectura: lista estática, sin DnD ni WebSockets (también en el teléfono).
+        <ul className="space-y-2 text-sm" aria-label={template.name}>
+          {template.layout.columns.flatMap((column) => column.groups).map((group, i) => (
+            <li key={`${group.title}-${i}`}>
+              <span className="font-semibold">{group.title}</span>
+              <span className="text-muted-foreground"> · {group.channels.map((c) => c.label).join(', ')}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <WallBuilder layout={layout} onChange={handleLayoutChange} catalog={catalog} />
+      )}
 
       {isDesktop && (
         <div>

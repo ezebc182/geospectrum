@@ -10,12 +10,14 @@ import {
   ResponsiveMenuSeparator,
   ResponsiveMenuTrigger,
 } from '@/components/ui/responsive-menu';
-import type { Wall } from '@/lib/types';
+import type { Wall, WallResponse } from '@/lib/types';
 import { GLOBAL_WALL_ID } from '@/lib/wall-selection';
 
 interface WallPickerProps {
   /** null = sin sesión (solo Global). */
   walls: Wall[] | null | undefined;
+  /** Plantillas del sistema (F6); el Global ya tiene su propia sección. */
+  templates?: WallResponse[] | null;
   selectedId: string;
   selectedName: string;
   globalName: string;
@@ -23,7 +25,8 @@ interface WallPickerProps {
 }
 
 /** Selector de muro: desplegable en desktop, hoja inferior en el teléfono (ResponsiveMenu). */
-export function WallPicker({ walls, selectedId, selectedName, globalName, onSelect }: WallPickerProps) {
+export function WallPicker({ walls, templates, selectedId, selectedName, globalName, onSelect }: WallPickerProps) {
+  const regionTemplates = (templates ?? []).filter((tpl) => tpl.id !== GLOBAL_WALL_ID);
   const t = useTranslations('charts.spectrogramsPage.wall');
   const item = (id: string, name: string) => (
     <ResponsiveMenuItem key={id} onSelect={() => onSelect(id)}>
@@ -42,6 +45,13 @@ export function WallPicker({ walls, selectedId, selectedName, globalName, onSele
       <ResponsiveMenuContent align="start">
         <ResponsiveMenuLabel>{t('globalSection')}</ResponsiveMenuLabel>
         {item(GLOBAL_WALL_ID, globalName)}
+        {regionTemplates.length > 0 && (
+          <>
+            <ResponsiveMenuSeparator />
+            <ResponsiveMenuLabel>{t('templatesSection')}</ResponsiveMenuLabel>
+            {regionTemplates.map((tpl) => item(tpl.id, tpl.name))}
+          </>
+        )}
         {walls && walls.length > 0 && (
           <>
             <ResponsiveMenuSeparator />

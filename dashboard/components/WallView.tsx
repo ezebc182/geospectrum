@@ -33,7 +33,7 @@ import {
   resolveWall,
 } from '@/lib/wall-selection';
 import type { Wall } from '@/lib/types';
-import { createWall, listWalls } from '@/lib/walls';
+import { createWall, getWallTemplates, listWalls } from '@/lib/walls';
 import { useMediaQuery } from '@/hooks/use-mobile';
 import { CardsMigrationNotice, type CardsMigrationOutcome } from './CardsMigrationNotice';
 import { ColumnChips } from './ColumnChips';
@@ -52,6 +52,9 @@ export function WallView() {
     revalidateOnFocus: false,
   });
   const { data: globalWall } = useSWR('walls-global', () => seismicAPI.getGlobalWall(), {
+    revalidateOnFocus: false,
+  });
+  const { data: templates } = useSWR('walls-templates', () => getWallTemplates(), {
     revalidateOnFocus: false,
   });
 
@@ -130,7 +133,7 @@ export function WallView() {
   const wall =
     stored === undefined
       ? undefined
-      : resolveWall(readWallSelection(searchParams.toString(), stored), walls, globalWall);
+      : resolveWall(readWallSelection(searchParams.toString(), stored), walls, globalWall, templates);
 
   function selectWall(id: string) {
     try {
@@ -162,6 +165,7 @@ export function WallView() {
     <div className="min-w-0 space-y-3">
       <WallPicker
         walls={walls}
+        templates={templates}
         selectedId={wall.id}
         selectedName={wall.name}
         globalName={globalWall?.name ?? 'Global'}

@@ -331,3 +331,89 @@ def test_layout_solo_geofon_da_201(client, viewer_user):
     response = client.post("/walls", json={"name": "GEOFON", "layout": _layout_with(*geofon_only)})
 
     assert response.status_code == 201
+
+
+# --- F6 (espectrogramas-muro-editor): plantillas del sistema ---
+
+
+def _template(client: TestClient, template_id: str) -> dict:
+    return next(t for t in client.get("/walls/templates").json() if t["id"] == template_id)
+
+
+def test_walls_templates_es_publico_y_lista_global_y_regiones(client):
+    _logout(client)
+
+    response = client.get("/walls/templates")
+
+    assert response.status_code == 200
+    templates = response.json()
+    ids = [t["id"] for t in templates]
+    assert ids[0] == "global"
+    assert "region-sudamerica" in ids
+    assert all({"id", "name", "layout"} <= set(t) for t in templates)
+
+
+def test_usar_plantilla_sin_sesion_da_401(client, viewer_user):
+    _logout(client)
+    assert client.post("/walls/templates/region-sudamerica/use").status_code == 401
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_put_y_delete_sobre_plantilla_dan_404_y_no_la_cambian(client, viewer_user, method):
+    _login_as(viewer_user, client)
+    before = client.get("/walls/templates").json()
+    body = {"name": "Hackeada", "layout": LAYOUT} if method == "PUT" else None
+
+    response = client.request(method, "/walls/region-sudamerica", json=body)
+
+    assert response.status_code == 404
+    assert client.get("/walls/templates").json() == before
+
+
+def test_usar_plantilla_crea_muro_propio_y_editarlo_no_altera_la_plantilla(client, viewer_user):
+    _login_as(viewer_user, client)
+    template = _template(client, "region-sudamerica")
+
+    created = client.post("/walls/templates/region-sudamerica/use")
+
+    assert created.status_code == 201
+    body = created.json()
+    assert body["name"] == template["name"]
+    assert body["layout"] == template["layout"]
+    assert body["rejected"] == []
+    assert [w["id"] for w in client.get("/walls").json()] == [body["id"]]
+
+    # Editar la copia no toca la plantilla
+    edited = client.put(f"/walls/{body['id']}", json={"name": "Mi copia", "layout": LAYOUT})
+    assert edited.status_code == 200
+    assert _template(client, "region-sudamerica") == template
+
+
+def test_usar_plantilla_dos_veces_agrega_sufijo(client, viewer_user):
+    _login_as(viewer_user, client)
+    first = client.post("/walls/templates/global/use")
+    second = client.post("/walls/templates/global/use")
+
+    assert first.status_code == second.status_code == 201
+    assert first.json()["name"] == "Global"
+    assert second.json()["name"] == "Global (2)"
+
+
+def test_usar_plantilla_inexistente_da_404(client, viewer_user, _migrated):
+    _login_as(viewer_user, client)
+    assert client.post("/walls/templates/region-atlantida/use").status_code == 404
+    assert _wall_count(_migrated) == 0
+
+
+def test_filas_sembradas_con_nombre_de_plantilla_no_se_tocan(client, viewer_user, _migrated):
+    """Las filas temáticas de prod (mismo nombre que la plantilla) siguen intactas."""
+    _login_as(viewer_user, client)
+    template = _template(client, "region-sudamerica")
+    seeded = client.post("/walls", json={"name": template["name"], "layout": LAYOUT}).json()
+
+    copy = client.post("/walls/templates/region-sudamerica/use")
+
+    assert copy.status_code == 201
+    assert copy.json()["id"] != seeded["id"]
+    assert copy.json()["name"] == f"{template['name']} (2)"
+    assert _stored_layout(_migrated, seeded["id"]) == LAYOUT

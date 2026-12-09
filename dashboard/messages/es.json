@@ -335,7 +335,9 @@
         "label": "Muro",
         "global": "Global",
         "showFull": "Ver muro completo ({count})",
-        "fromWall": "Las estaciones del panel salen del muro elegido."
+        "fromWall": "Las estaciones del panel salen del muro elegido.",
+        "templates": "Plantillas",
+        "ownWalls": "Mis muros"
       },
       "topRegions": "Regiones más activas (24 h)",
       "hourlyActivity": "Actividad por hora (24 h)",
@@ -480,7 +482,11 @@
         "deleteConfirmBody": "El muro se borra para siempre. Esta acción no se puede deshacer.",
         "deleteConfirmAction": "Eliminar",
         "cancel": "Cancelar",
-        "autosaveInvalid": "El servidor rechazó el cambio: {detail}"
+        "autosaveInvalid": "El servidor rechazó el cambio: {detail}",
+        "templatesSection": "Plantillas",
+        "useTemplate": "Usar plantilla",
+        "templateReadOnly": "Es una plantilla del sistema: no se edita. Use una copia propia para modificarla.",
+        "useTemplateError": "No se pudo crear el muro desde la plantilla."
       }
     }
   },

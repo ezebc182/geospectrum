@@ -57,3 +57,37 @@ def test_reparto_en_columnas_balancea_por_cantidad_de_tiras():
     # Un grupo nunca se parte entre columnas
     all_titles = [g["title"] for col in cols for g in col]
     assert sorted(all_titles) == ["A", "B", "C", "D"]
+
+
+# --- F6 (espectrogramas-muro-editor): plantillas del sistema ---
+
+
+def test_cada_plantilla_pasa_la_validacion_estricta():
+    from src.services.wall_service import build_wall_templates, validate_wall_layout
+
+    templates = build_wall_templates()
+    assert len(templates) > 1, "Global + al menos una región"
+    for template in templates:
+        # strict lanza al primer canal fuera de whitelist, duplicado o tope excedido
+        layout, rejected = validate_wall_layout(template["layout"], mode="strict")
+        assert rejected == []
+        assert layout == template["layout"], f"{template['id']} no sobrevive la validación intacto"
+
+
+def test_ids_de_plantilla_unicos_estables_y_con_prefijo():
+    from src.services.wall_service import REGION_WALL_NAMES, build_wall_templates
+
+    ids = [t["id"] for t in build_wall_templates()]
+    assert len(ids) == len(set(ids))
+    assert ids[0] == "global"
+    assert all(i.startswith("region-") for i in ids[1:])
+    # Ids que consume el frontend por URL (?wall=region-sudamerica): no pueden cambiar
+    assert "region-sudamerica" in ids
+    assert "region-centroamerica-y-caribe" in ids
+    assert len(ids) - 1 <= len(REGION_WALL_NAMES)
+
+
+def test_plantilla_global_identica_a_build_global_wall():
+    from src.services.wall_service import build_wall_templates
+
+    assert build_wall_templates()[0] == build_global_wall()

@@ -42,7 +42,7 @@ import { SpectronetWall } from '@/components/SpectronetWall';
 import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
 import { getMagnitudeSeverity, formatMagnitude, formatDepth } from '@/lib/utils';
-import { listWalls } from '@/lib/walls';
+import { getWallTemplates, listWalls } from '@/lib/walls';
 import { useStationMetrics } from '@/lib/use-station-metrics';
 import { useActiveArea } from '@/lib/use-active-area';
 import type { GlobeSpotlight } from '@/components/SeismicGlobe';
@@ -257,6 +257,11 @@ export function GlobeBroadcastOverlay({
   const { data: userWalls } = useSWR('broadcast-user-walls', () => listWalls(), {
     revalidateOnFocus: false,
   });
+  // Plantillas del sistema (F6): públicas, el selector las lista también sin sesión.
+  const { data: templates } = useSWR('broadcast-wall-templates', () => getWallTemplates(), {
+    revalidateOnFocus: false,
+  });
+  const regionTemplates = (templates ?? []).filter((tpl) => tpl.id !== GLOBAL_WALL_ID);
   // Selección del muro a mostrar en la cartelera (Task 8): query param gana
   // sobre localStorage (kiosks por URL), default el muro Global.
   const [wallId, setWallId] = useState<string>(() => {
@@ -271,7 +276,7 @@ export function GlobeBroadcastOverlay({
   });
   // id desconocido o muro borrado cae al Global: la cartelera nunca queda
   // en blanco (resolveWall, Task 8).
-  const activeWall = resolveWall(wallId, userWalls, globalWall);
+  const activeWall = resolveWall(wallId, userWalls, globalWall, templates);
   useEffect(() => {
     try {
       window.localStorage.setItem(WALL_STORAGE_KEY, wallId);
@@ -986,8 +991,8 @@ export function GlobeBroadcastOverlay({
                 ))}
               </div>
 
-              {/* Selector de muro de la cartelera (Task 8): Global + los
-                  propios del usuario. <select> nativo porque son N muros
+              {/* Selector de muro de la cartelera (Task 8): Global, las
+                  plantillas (F6) y los propios del usuario. <select> nativo porque son N muros
                   (el radiogroup de foco solo sirve para 2 opciones fijas). */}
               <div className="mt-2 mb-1 border-t border-border px-2 pt-2">
                 <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1000,11 +1005,24 @@ export function GlobeBroadcastOverlay({
                   onChange={(e) => setWallId(e.target.value)}
                 >
                   <option value={GLOBAL_WALL_ID}>{t('wallSelector.global')}</option>
-                  {(userWalls ?? []).map((wall) => (
-                    <option key={wall.id} value={wall.id}>
-                      {wall.name}
-                    </option>
-                  ))}
+                  {regionTemplates.length > 0 && (
+                    <optgroup label={t('wallSelector.templates')}>
+                      {regionTemplates.map((tpl) => (
+                        <option key={tpl.id} value={tpl.id}>
+                          {tpl.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {userWalls && userWalls.length > 0 && (
+                    <optgroup label={t('wallSelector.ownWalls')}>
+                      {userWalls.map((wall) => (
+                        <option key={wall.id} value={wall.id}>
+                          {wall.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </div>
 

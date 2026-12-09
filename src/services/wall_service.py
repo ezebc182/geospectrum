@@ -7,6 +7,9 @@ en vivo lo sigue resolviendo live-channels por debajo.
 """
 
 import json
+import re
+import unicodedata
+from functools import cache
 from typing import Literal
 from uuid import UUID
 
@@ -122,6 +125,107 @@ def build_global_wall() -> dict:
     }
 
 
+# Región (la de CITY_REGIONS) -> nombre del wall temático que la contiene.
+#
+# Arranca desglosado por continente en vez de agrupar "América" entera: las
+# regiones de CITY_REGIONS ya vienen separadas en NORTEAMÉRICA /
+# CENTROAMÉRICA Y CARIBE / SUDAMÉRICA, y unificarlas obligaría a volver a
+# partirlas apenas el catálogo crezca (MAX_WALL_CHANNELS = 120). La Open
+# Question del design.md se resuelve con el conteo real, y el conteo lo
+# verifica `test_el_catalogo_real_produce_walls_validos`: si una agrupación
+# se pasa de 120, ese test se pone rojo antes del deploy.
+REGION_WALL_NAMES: dict[str, str] = {
+    "NORTEAMÉRICA": "Mega Wall — Norteamérica",
+    "CENTROAMÉRICA Y CARIBE": "Mega Wall — Centroamérica y Caribe",
+    "SUDAMÉRICA": "Mega Wall — Sudamérica",
+    "EUROPA-MEDITERRÁNEO": "Mega Wall — Europa y Mediterráneo",
+    "ASIA-PACÍFICO": "Mega Wall — Asia-Pacífico",
+    "OCEANÍA": "Mega Wall — Oceanía",
+    "ÁFRICA Y MEDIO ORIENTE": "Mega Wall — África y Medio Oriente",
+    # Toda ciudad sin región mapeada cae acá en vez de descartarse en
+    # silencio: un wall visiblemente raro se arregla, una tira que nunca
+    # aparece no se nota.
+    "OTROS": "Mega Wall — Otros",
+}
+
+WALL_COLUMNS = 5  # mismo criterio denso que GLOBAL_WALL_COLUMNS
+
+
+def _strips(catalogs: tuple[dict[str, list[str]], ...]) -> dict[str, list[dict]]:
+    """Agrupa las ciudades de todos los catálogos por región.
+
+    Una tira por ciudad = su canal PRIMARIO (candidates[0]), igual que
+    `build_global_wall()`: el failover en vivo lo resuelve live-channels por
+    debajo, no el layout guardado.
+    """
+    by_region: dict[str, list[dict]] = {}
+    for catalog in catalogs:
+        for city_id, candidates in catalog.items():
+            if not candidates:
+                continue
+            region = CITY_REGIONS.get(city_id, "OTROS")
+            by_region.setdefault(region, []).append(
+                {"channel": candidates[0], "label": CITY_LABELS.get(city_id, city_id)}
+            )
+    return by_region
+
+
+def _layout(groups: list[dict]) -> dict:
+    return {
+        "columns": [
+            {"groups": col} for col in pack_groups_into_columns(groups, WALL_COLUMNS)
+        ],
+        "showMetrics": False,
+    }
+
+
+def build_region_walls(
+    rtserve_catalog: dict[str, list[str]],
+    geofon_catalog: dict[str, list[str]],
+) -> list[dict]:
+    """Un wall por región según REGION_WALL_NAMES (Fase 5)."""
+    by_region = _strips((rtserve_catalog, geofon_catalog))
+
+    by_wall: dict[str, list[dict]] = {}
+    for region, chs in by_region.items():
+        wall_name = REGION_WALL_NAMES.get(region, REGION_WALL_NAMES["OTROS"])
+        by_wall.setdefault(wall_name, []).append(
+            {"title": region, "channels": sorted(chs, key=lambda c: c["label"])}
+        )
+
+    walls = []
+    for wall_name, groups in sorted(by_wall.items()):
+        total = sum(len(g["channels"]) for g in groups)
+        if total > MAX_WALL_CHANNELS:
+            raise ValueError(
+                f"{wall_name} tiene {total} canales y el máximo es "
+                f"{MAX_WALL_CHANNELS}: desglosar REGION_WALL_NAMES antes de sembrar"
+            )
+        walls.append({"name": wall_name, "layout": _layout(sorted(groups, key=lambda g: g["title"]))})
+    return walls
+
+
+def _slug(text: str) -> str:
+    """ASCII en minúsculas con guiones: "CENTROAMÉRICA Y CARIBE" -> "centroamerica-y-caribe"."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")
+
+
+@cache
+def build_wall_templates() -> list[dict]:
+    """Plantillas del sistema: Global + una por región temática, `{id, name, layout}`.
+
+    Memo de módulo: los catálogos son constantes de proceso. Los ids son
+    estables porque salen de la CLAVE de región, no del nombre visible.
+    OJO: la lista es compartida; quien la quiera mutar hace deepcopy.
+    """
+    region_by_name = {name: region for region, name in REGION_WALL_NAMES.items()}
+    regions = build_region_walls(LIVE_CANDIDATES_BY_CITY, LIVE_CANDIDATES_GEOFON_BY_CITY)
+    return [build_global_wall()] + [
+        {"id": f"region-{_slug(region_by_name[w['name']])}", **w} for w in regions
+    ]
+
+
 # --- Validación de layouts de muros guardados (PR-W2 + F1 de muro-editor) ---
 
 # Whitelist = TODOS los candidatos (no solo el primario) de ambos servidores:
@@ -197,6 +301,8 @@ class WallNameConflictError(Exception):
     """Ya existe un muro con ese nombre para este usuario (UNIQUE user_id+name)."""
 
 
+_MAX_NAME_SUFFIX = 50
+
 _WALL_COLUMNS = "id, name, layout, created_at, updated_at"
 
 
@@ -242,6 +348,23 @@ class WallService:
         except asyncpg.UniqueViolationError as exc:
             raise WallNameConflictError(f"Wall '{name}' already exists") from exc
         return _row_to_public(row)
+
+    async def use_template(
+        self, user_id: UUID, template_id: str
+    ) -> tuple[WallPublic, list[dict]]:
+        """Copia una plantilla como muro propio. El layout sale del servidor, nunca del cliente."""
+        template = next((t for t in build_wall_templates() if t["id"] == template_id), None)
+        if template is None:
+            raise WallNotFoundError(f"Template {template_id} not found")
+        layout, rejected = validate_wall_layout(template["layout"], mode="sanitize")
+        # Nombre tomado → sufijo " (2)", " (3)"…; el tope evita un bucle sin fin
+        for n in range(1, _MAX_NAME_SUFFIX + 1):
+            name = template["name"] if n == 1 else f"{template['name']} ({n})"
+            try:
+                return await self.create(user_id, name, layout), rejected
+            except WallNameConflictError:
+                continue
+        raise WallNameConflictError(f"Wall '{template['name']}' already exists")
 
     async def update(self, wall_id: UUID, user_id: UUID, name: str, layout: dict) -> WallPublic:
         layout, _ = validate_wall_layout(layout, mode="strict")

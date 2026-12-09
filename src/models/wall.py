@@ -88,3 +88,9 @@ class WallPublic(BaseModel):
     layout: dict
     created_at: datetime
     updated_at: datetime
+
+
+class WallPublicWithReport(WallPublic):
+    """Muro creado desde un layout ajeno (plantilla, import): canales quitados al sanear."""
+
+    rejected: list[dict]

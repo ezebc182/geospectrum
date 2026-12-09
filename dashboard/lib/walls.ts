@@ -6,7 +6,7 @@
  */
 
 import { ApiStatusError } from './auth';
-import type { Wall, WallPayload } from './types';
+import type { Wall, WallPayload, WallResponse } from './types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -34,6 +34,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T | null> {
 
 export async function listWalls(): Promise<Wall[] | null> {
   return request<Wall[]>('/walls');
+}
+
+/** Plantillas del sistema (Global + regiones), públicas: `GET /walls/templates`. */
+export async function getWallTemplates(): Promise<WallResponse[] | null> {
+  return request<WallResponse[]>('/walls/templates');
+}
+
+/** Canal que el servidor quitó al sanear un layout ajeno (plantilla o import). */
+export interface RejectedChannel {
+  channel: string;
+  reason: 'notAllowed' | 'duplicate';
+}
+
+/** Crea un muro propio desde una plantilla; el layout lo arma el servidor (el
+ * cliente solo manda el id). null = sin sesión. No se llama `use*`: no es un hook. */
+export async function copyWallTemplate(
+  templateId: string
+): Promise<(Wall & { rejected: RejectedChannel[] }) | null> {
+  return request(`/walls/templates/${encodeURIComponent(templateId)}/use`, { method: 'POST' });
 }
 
 export async function createWall(payload: WallPayload): Promise<Wall | null> {

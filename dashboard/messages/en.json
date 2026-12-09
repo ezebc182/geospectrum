@@ -335,7 +335,9 @@
         "label": "Wall",
         "global": "Global",
         "showFull": "Show full wall ({count})",
-        "fromWall": "Panel stations come from the selected wall."
+        "fromWall": "Panel stations come from the selected wall.",
+        "templates": "Templates",
+        "ownWalls": "My walls"
       },
       "topRegions": "Most active regions (24 h)",
       "hourlyActivity": "Hourly activity (24 h)",
@@ -480,7 +482,11 @@
         "deleteConfirmBody": "The wall is deleted forever. This cannot be undone.",
         "deleteConfirmAction": "Delete",
         "cancel": "Cancel",
-        "autosaveInvalid": "The server rejected the change: {detail}"
+        "autosaveInvalid": "The server rejected the change: {detail}",
+        "templatesSection": "Templates",
+        "useTemplate": "Use template",
+        "templateReadOnly": "This is a system template: it cannot be edited. Use your own copy to change it.",
+        "useTemplateError": "Could not create a wall from the template."
       }
     }
   },
