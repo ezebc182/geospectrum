@@ -7,13 +7,24 @@ en vivo lo sigue resolviendo live-channels por debajo.
 """
 
 import json
-import re
+from typing import Literal
 from uuid import UUID
 
 import asyncpg
+from pydantic import ValidationError
 
-from src.models.wall import WallPublic
-from src.services.spectrogram_service import LIVE_CANDIDATES_BY_CITY
+# Los topes se re-exportan: el seed y los tests los importan desde acá
+from src.models.wall import (  # noqa: F401
+    MAX_WALL_CHANNELS,
+    MAX_WALL_COLUMNS,
+    MAX_WALL_TEXT_LEN,
+    WallLayoutModel,
+    WallPublic,
+)
+from src.services.spectrogram_service import (
+    LIVE_CANDIDATES_BY_CITY,
+    LIVE_CANDIDATES_GEOFON_BY_CITY,
+)
 
 # city_id -> región (títulos en mayúsculas, como las etiquetas de SPECTRONET)
 CITY_REGIONS: dict[str, str] = {
@@ -111,54 +122,68 @@ def build_global_wall() -> dict:
     }
 
 
-# --- Validación de layouts de muros guardados (PR-W2, spec §2) ---
+# --- Validación de layouts de muros guardados (PR-W2 + F1 de muro-editor) ---
 
-MAX_WALL_COLUMNS = 8
-MAX_WALL_CHANNELS = 120
-MAX_WALL_TEXT_LEN = 40  # títulos de grupo y labels de tira
+# Whitelist = TODOS los candidatos (no solo el primario) de ambos servidores:
+# el WallBuilder ofrece subestaciones y el failover puede devolver un no
+# primario. Es la defensa contra el amplificador de suscripciones efímeras.
+ALLOWED_WALL_CHANNELS: frozenset[str] = frozenset(
+    channel
+    for catalog in (LIVE_CANDIDATES_BY_CITY, LIVE_CANDIDATES_GEOFON_BY_CITY)
+    for candidates in catalog.values()
+    for channel in candidates
+)
 
-# SCNL del catálogo real: NET 1-2, STA 1-5, LOC 0-2 (frecuentemente vacío), CHA 3
-_SCNL_RE = re.compile(r"^[A-Z0-9]{1,2}\.[A-Z0-9]{1,5}\.[A-Z0-9]{0,2}\.[A-Z0-9]{3}$")
+WallValidationMode = Literal["strict", "sanitize"]
 
 
 class InvalidWallLayoutError(ValueError):
-    """Layout que no cumple el contrato: forma, límites o canales no SCNL."""
+    """Layout que no cumple el contrato: forma, límites, whitelist o duplicados."""
 
 
-def _valid_text(value: object) -> bool:
-    return isinstance(value, str) and bool(value.strip()) and len(value) <= MAX_WALL_TEXT_LEN
+def _describe(exc: ValidationError) -> str:
+    # Solo el primer error y sin el valor recibido: el detail no debe reflejar input
+    err = exc.errors(include_input=False, include_url=False)[0]
+    where = ".".join(str(part) for part in err["loc"]) or "layout"
+    return f"layout inválido en {where}: {err['msg']}"
 
 
-def validate_wall_layout(layout: object) -> None:
-    if not isinstance(layout, dict):
-        raise InvalidWallLayoutError("layout debe ser un objeto")
-    columns = layout.get("columns")
-    if not isinstance(columns, list) or not columns:
-        raise InvalidWallLayoutError("layout.columns debe ser una lista no vacía")
-    if len(columns) > MAX_WALL_COLUMNS:
-        raise InvalidWallLayoutError(f"máximo {MAX_WALL_COLUMNS} columnas por muro")
-    if not isinstance(layout.get("showMetrics"), bool):
-        raise InvalidWallLayoutError("layout.showMetrics debe ser booleano")
-    total_channels = 0
-    for column in columns:
-        if not isinstance(column, dict) or not isinstance(column.get("groups"), list):
-            raise InvalidWallLayoutError("cada columna debe tener una lista groups")
-        for group in column["groups"]:
-            if not isinstance(group, dict) or not isinstance(group.get("channels"), list):
-                raise InvalidWallLayoutError("cada grupo debe tener una lista channels")
-            if not _valid_text(group.get("title")):
-                raise InvalidWallLayoutError("título de grupo inválido")
-            for channel in group["channels"]:
-                if not isinstance(channel, dict):
-                    raise InvalidWallLayoutError("cada canal debe ser un objeto {channel, label}")
-                scnl = channel.get("channel")
-                if not isinstance(scnl, str) or not _SCNL_RE.match(scnl):
-                    raise InvalidWallLayoutError(f"canal no SCNL: {scnl!r}")
-                if not _valid_text(channel.get("label")):
-                    raise InvalidWallLayoutError("label de canal inválido")
-                total_channels += 1
-    if total_channels > MAX_WALL_CHANNELS:
-        raise InvalidWallLayoutError(f"máximo {MAX_WALL_CHANNELS} canales por muro")
+def validate_wall_layout(
+    layout: object, mode: WallValidationMode = "strict"
+) -> tuple[dict, list[dict]]:
+    """Valida un layout y devuelve (layout_limpio, rejected).
+
+    Errores estructurales (forma, claves extra, topes, textos) lanzan en ambos
+    modos. Canal fuera de whitelist o duplicado: `strict` lanza al primero;
+    `sanitize` lo quita y lo reporta como {channel, reason}.
+    """
+    if mode not in ("strict", "sanitize"):
+        raise ValueError(f"modo de validación desconocido: {mode!r}")
+    try:
+        model = WallLayoutModel.model_validate(layout)
+    except ValidationError as exc:
+        raise InvalidWallLayoutError(_describe(exc)) from exc
+
+    seen: set[str] = set()
+    rejected: list[dict] = []
+    for column in model.columns:
+        for group in column.groups:
+            kept = []
+            for strip in group.channels:
+                if strip.channel not in ALLOWED_WALL_CHANNELS:
+                    reason = "notAllowed"
+                elif strip.channel in seen:
+                    reason = "duplicate"
+                else:
+                    seen.add(strip.channel)
+                    kept.append(strip)
+                    continue
+                if mode == "strict":
+                    label = "fuera del catálogo" if reason == "notAllowed" else "duplicado"
+                    raise InvalidWallLayoutError(f"canal {label}: {strip.channel}")
+                rejected.append({"channel": strip.channel, "reason": reason})
+            group.channels = kept
+    return model.model_dump(), rejected
 
 
 # --- CRUD de muros guardados por usuario (PR-W2) ---
@@ -204,7 +229,7 @@ class WallService:
         return [_row_to_public(row) for row in rows]
 
     async def create(self, user_id: UUID, name: str, layout: dict) -> WallPublic:
-        validate_wall_layout(layout)
+        layout, _ = validate_wall_layout(layout, mode="strict")
         try:
             async with self._pool.acquire() as conn:
                 row = await conn.fetchrow(
@@ -219,7 +244,7 @@ class WallService:
         return _row_to_public(row)
 
     async def update(self, wall_id: UUID, user_id: UUID, name: str, layout: dict) -> WallPublic:
-        validate_wall_layout(layout)
+        layout, _ = validate_wall_layout(layout, mode="strict")
         try:
             async with self._pool.acquire() as conn:
                 # Ownership en el WHERE: un muro ajeno devuelve row None → 404,

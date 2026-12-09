@@ -26,12 +26,14 @@ from src.services.wall_service import (
 # Subconjunto de humo de referencia: mezcla deliberada de ambos servidores,
 # como exige la tarea 4.1. No es el subconjunto definitivo (ese lo fija 4.2
 # sobre el catálogo real) — acá sirve para probar el contrato del armado.
+# Los canales TIENEN que ser candidatos reales: validate_wall_layout exige el
+# whitelist de ambos catálogos desde F1 de espectrogramas-muro-editor.
 RTSERVE_SUBSET = {
     "tokyo": ["JP.JYT..BHZ", "IU.MAJO.00.BHZ"],
     "lima": ["II.NNA.00.BHZ"],
-    "santiago": ["C1.BO04..HHZ"],
-    "losangeles": ["CI.MLAC..HNZ"],
-    "wellington": ["NZ.BFZ.10.HNZ"],
+    "santiago": ["C1.MT05..BHZ"],
+    "losangeles": ["CI.USC..BHZ"],
+    "wellington": ["IU.SNZO.00.BHZ"],
 }
 
 # Ninguna de estas tres está en CITY_REGIONS de wall_service (verificado:

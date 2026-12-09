@@ -219,3 +219,115 @@ def test_muro_inexistente_da_404(client, viewer_user):
     ghost = "00000000-0000-0000-0000-000000000000"
     assert client.put(f"/walls/{ghost}", json={"name": "x", "layout": LAYOUT}).status_code == 404
     assert client.delete(f"/walls/{ghost}").status_code == 404
+
+
+# --- F1 (espectrogramas-muro-editor): validación estricta por HTTP ---
+
+
+def _strip(channel: str, label: str = "x") -> dict:
+    return {"channel": channel, "label": label}
+
+
+def _layout_with(*channels: str) -> dict:
+    return {
+        "columns": [{"groups": [{"title": "G", "channels": [_strip(c) for c in channels]}]}],
+        "showMetrics": False,
+    }
+
+
+def _with_extra_key_in_group() -> dict:
+    layout = _layout_with("IU.MAJO.00.BHZ")
+    layout["columns"][0]["groups"][0]["foo"] = 1
+    return layout
+
+
+def _duplicated_across_columns() -> dict:
+    return {
+        "columns": [
+            {"groups": [{"title": "A", "channels": [_strip("IU.MAJO.00.BHZ")]}]},
+            {"groups": [{"title": "B", "channels": [_strip("IU.MAJO.00.BHZ")]}]},
+        ],
+        "showMetrics": False,
+    }
+
+
+INVALID_LAYOUTS = {
+    "clave_extra": (_with_extra_key_in_group(), None),
+    "duplicado": (_duplicated_across_columns(), "IU.MAJO.00.BHZ"),
+    "fuera_de_whitelist": (_layout_with("XX.NADA..BHZ"), "XX.NADA..BHZ"),
+    "show_metrics_string": ({**_layout_with("IU.MAJO.00.BHZ"), "showMetrics": "true"}, None),
+}
+
+
+def _stored_layout(dsn: str, wall_id: str) -> dict:
+    import json
+
+    import psycopg2
+
+    conn = psycopg2.connect(dsn)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT layout FROM walls WHERE id = %s", (wall_id,))
+            value = cur.fetchone()[0]
+    finally:
+        conn.close()
+    return value if isinstance(value, dict) else json.loads(value)
+
+
+def _wall_count(dsn: str) -> int:
+    import psycopg2
+
+    conn = psycopg2.connect(dsn)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM walls")
+            return cur.fetchone()[0]
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("case", list(INVALID_LAYOUTS))
+def test_post_layout_invalido_da_422_y_no_persiste(client, viewer_user, _migrated, case):
+    layout, channel = INVALID_LAYOUTS[case]
+    _login_as(viewer_user, client)
+
+    response = client.post("/walls", json={"name": "Nuevo", "layout": layout})
+
+    assert response.status_code == 422
+    # Mismo formato que consume lib/walls.ts: {"detail": "<string>"}
+    assert isinstance(response.json()["detail"], str)
+    if channel:
+        assert channel in response.json()["detail"]
+    assert _wall_count(_migrated) == 0
+
+
+@pytest.mark.parametrize("case", list(INVALID_LAYOUTS))
+def test_put_layout_invalido_da_422_y_la_fila_no_cambia(client, viewer_user, _migrated, case):
+    layout, channel = INVALID_LAYOUTS[case]
+    _login_as(viewer_user, client)
+    wall_id = client.post("/walls", json={"name": "Mio", "layout": LAYOUT}).json()["id"]
+
+    response = client.put(f"/walls/{wall_id}", json={"name": "Mio", "layout": layout})
+
+    assert response.status_code == 422
+    if channel:
+        assert channel in response.json()["detail"]
+    assert _stored_layout(_migrated, wall_id) == LAYOUT
+
+
+def test_layout_solo_geofon_da_201(client, viewer_user):
+    from src.services.spectrogram_service import (
+        LIVE_CANDIDATES_BY_CITY,
+        LIVE_CANDIDATES_GEOFON_BY_CITY,
+    )
+
+    rtserve = {c for cands in LIVE_CANDIDATES_BY_CITY.values() for c in cands}
+    geofon_only = [
+        c for cands in LIVE_CANDIDATES_GEOFON_BY_CITY.values() for c in cands if c not in rtserve
+    ][:3]
+    assert geofon_only, "el catálogo GEOFON debería tener canales propios"
+    _login_as(viewer_user, client)
+
+    response = client.post("/walls", json={"name": "GEOFON", "layout": _layout_with(*geofon_only)})
+
+    assert response.status_code == 201

@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     # Validar SIEMPRE, incluso en --dry-run: el sentido del dry-run es
     # descubrir acá lo que si no aparecería recién al insertar en producción.
     for wall in walls:
-        validate_wall_layout(wall["layout"])
+        validate_wall_layout(wall["layout"], mode="strict")
         _print_layout(wall)
 
     if args.dry_run:
