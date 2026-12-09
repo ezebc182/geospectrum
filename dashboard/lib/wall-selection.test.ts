@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Wall, WallResponse } from './types';
-import { GLOBAL_WALL_ID, readWallSelection, resolveWall } from './wall-selection';
+import {
+  GLOBAL_WALL_ID,
+  SPECTROGRAMS_WALL_STORAGE_KEY,
+  WALL_STORAGE_KEY,
+  readWallSelection,
+  resolveWall,
+} from './wall-selection';
 
 const GLOBAL: WallResponse = {
   id: 'global',
@@ -36,5 +42,12 @@ describe('resolveWall', () => {
   });
   it('global explícito devuelve el Global', () => {
     expect(resolveWall(GLOBAL_WALL_ID, [MINE], GLOBAL)).toBe(GLOBAL);
+  });
+});
+
+describe('claves de persistencia', () => {
+  it('la página /spectrograms tiene clave propia, distinta de la cartelera', () => {
+    expect(SPECTROGRAMS_WALL_STORAGE_KEY).toBe('spectrograms.wall.v1');
+    expect(WALL_STORAGE_KEY).toBe('globe.broadcast.wall.v1');
   });
 });

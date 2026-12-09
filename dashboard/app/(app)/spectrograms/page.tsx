@@ -5,9 +5,11 @@
  * suscriptas (GET /spectrograms/live-channels); el resto muestra el
  * histórico estático de 24h (imagen FDSN vía matplotlib).
  *
- * Pestañas "Tarjetas"/"Muro" (PR-W2): la pestaña activa vive en la URL
- * (?tab=cards|wall, patrón admin/access/page.tsx) para que los deep-links
- * funcionen. useSearchParams exige un límite de Suspense en Next 15 (mismo
+ * Pestañas Muro/Editor/Tarjetas (F3; Tarjetas es transitoria hasta F4): la
+ * pestaña activa vive en la URL (?tab=wall|editor|cards, default y valor
+ * desconocido → wall) junto con ?wall=<id>, para que los deep-links
+ * funcionen. Un tab inactivo NO se monta: el Muro escondido tendría tiras
+ * vivas abriendo WebSockets. useSearchParams exige un límite de Suspense en Next 15 (mismo
  * patrón que globe/page.tsx).
  */
 
@@ -29,6 +31,7 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { SortableSpectrogramCard } from '@/components/SortableSpectrogramCard';
 import { WallManager } from '@/components/WallManager';
+import { WallView } from '@/components/WallView';
 import {
   HIGH_RISK_SEISMIC_CITIES,
   type SeismicCity,
@@ -43,7 +46,9 @@ type ViewMode = 'grid' | 'list';
 type GridSize = 1 | 2 | 3 | 4 | 6;
 const GRID_SIZES: GridSize[] = [1, 2, 3, 4, 6];
 const GRID_STORAGE_KEY = 'geospectrum:spectrogram-grid-cols';
-type PageTab = 'cards' | 'wall';
+type PageTab = 'wall' | 'editor' | 'cards';
+const PAGE_TABS: PageTab[] = ['wall', 'editor', 'cards'];
+const TAB_LABEL_KEYS = { wall: 'wall.tabWall', editor: 'wall.tabEditor', cards: 'wall.tabCards' } as const;
 
 const STORAGE_KEY = 'spectrograms.selectedCities.v1';
 
@@ -74,10 +79,14 @@ function SpectrogramsLiveView() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const tab: PageTab = searchParams.get('tab') === 'wall' ? 'wall' : 'cards';
+  const rawTab = searchParams.get('tab');
+  const tab: PageTab = PAGE_TABS.find((candidate) => candidate === rawTab) ?? 'wall';
 
   function selectTab(next: PageTab) {
-    router.replace(`${pathname}?tab=${next}`, { scroll: false });
+    // Se conservan los demás params (?wall=) al cambiar de pestaña.
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', next);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }
   const [selectedCities, setSelectedCities] = useState<SeismicCity[]>(
     HIGH_RISK_SEISMIC_CITIES.slice(0, 12)
@@ -248,11 +257,14 @@ function SpectrogramsLiveView() {
               <Activity className="h-7 w-7 shrink-0 text-primary sm:h-8 sm:w-8" />
               {t('title')}
             </h1>
-            <p className="text-muted-foreground">
-              {t('subtitle', { count: selectedCities.length, live: liveCount })}
-            </p>
+            {tab === 'cards' && (
+              <p className="text-muted-foreground">
+                {t('subtitle', { count: selectedCities.length, live: liveCount })}
+              </p>
+            )}
           </div>
 
+          {tab === 'cards' && (
           <div data-testid="spectrogram-controls" className="flex items-stretch gap-3 max-sm:w-full">
             <label className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 max-sm:flex-1">
               <Grid3x3 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -278,8 +290,11 @@ function SpectrogramsLiveView() {
               {t('addCity')}
             </button>
           </div>
+          )}
         </div>
 
+        {tab === 'cards' && (
+        <>
         <div className="flex items-center justify-between bg-accent border border-border rounded-lg p-3 sm:p-4">
           <div className="flex flex-col gap-2 text-sm font-data sm:flex-row sm:items-center sm:gap-4">
             <div>
@@ -295,39 +310,32 @@ function SpectrogramsLiveView() {
         </div>
 
         <p className="mb-3 text-xs text-muted-foreground">{tSpectrogram('notAllLive')}</p>
+        </>
+        )}
       </div>
 
-      {/* Pestañas Tarjetas/Muro (PR-W2): la pestaña activa vive en ?tab=. */}
+      {/* Pestañas (F3): la activa vive en ?tab=; triggers ≥ 44 px. */}
       <div role="tablist" className="mb-6 flex gap-1 border-b border-border">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'cards'}
-          onClick={() => selectTab('cards')}
-          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-            tab === 'cards'
-              ? 'border-primary text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {t('wall.tabCards')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'wall'}
-          onClick={() => selectTab('wall')}
-          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-            tab === 'wall'
-              ? 'border-primary text-foreground'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {t('wall.tabWall')}
-        </button>
+        {PAGE_TABS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => selectTab(value)}
+            className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-medium transition-colors ${
+              tab === value
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t(TAB_LABEL_KEYS[value])}
+          </button>
+        ))}
       </div>
 
-      {tab === 'wall' && <WallManager />}
+      {tab === 'wall' && <WallView />}
+      {tab === 'editor' && <WallManager initialWallId={searchParams.get('wall') ?? undefined} />}
 
       {tab === 'cards' && (
         <>

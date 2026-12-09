@@ -8,6 +8,8 @@ import type { Wall, WallResponse } from './types';
 
 export const WALL_PARAM = 'wall';
 export const WALL_STORAGE_KEY = 'globe.broadcast.wall.v1';
+// Clave propia de /spectrograms: elegir un muro ahí no cambia el de la cartelera.
+export const SPECTROGRAMS_WALL_STORAGE_KEY = 'spectrograms.wall.v1';
 export const GLOBAL_WALL_ID = 'global';
 
 export function readWallSelection(search: string, stored: string | null): string {

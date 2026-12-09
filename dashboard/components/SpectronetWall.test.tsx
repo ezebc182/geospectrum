@@ -1,19 +1,38 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { SpectronetWall } from './SpectronetWall';
+import { act, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ENTER_DWELL_MS, EXIT_GRACE_MS, MOBILE_MAX_LIVE_STRIPS } from '@/lib/live-strip-scheduler';
+import { SpectronetWall, computeStripWidth } from './SpectronetWall';
+
+/** Cuenta canvases montados a la vez (cada uno = un WS + fetch en la app real). */
+const mounts = { now: 0, max: 0 };
+function CanvasCounter({ channel }: { channel: string }) {
+  useEffect(() => {
+    mounts.now += 1;
+    mounts.max = Math.max(mounts.max, mounts.now);
+    return () => {
+      mounts.now -= 1;
+    };
+  }, []);
+  return <div data-testid="live-canvas" data-channel={channel} />;
+}
 
 vi.mock('./SpectronetStrip', () => ({
+  SPECTRONET_LABEL_WIDTH: 96,
   SpectronetStrip: ({
     channel,
     label,
     metricsLine,
+    live = true,
   }: {
     channel: string;
     label: string;
     metricsLine?: string | null;
+    live?: boolean;
   }) => (
     <div data-testid="strip" data-channel={channel} data-metrics-line={metricsLine ?? ''}>
       {label}
+      {live ? <CanvasCounter channel={channel} /> : null}
     </div>
   ),
 }));
@@ -123,5 +142,170 @@ describe('SpectronetWall', () => {
     render(<SpectronetWall wall={wall} stripWidth={240} stripHeight={28} />);
     const group = screen.getByTestId('wall-group-SUDAMÉRICA');
     expect(group.className).toContain('gap-0');
+  });
+});
+
+/** IO falso mínimo: jsdom no tiene IntersectionObserver ni layout. */
+class FakeIO {
+  static last: FakeIO;
+  observed: Element[] = [];
+  constructor(
+    public cb: (e: Array<{ target: Element; isIntersecting: boolean }>) => void,
+    public options?: { root?: Element | null }
+  ) {
+    FakeIO.last = this;
+  }
+  observe = (el: Element) => void this.observed.push(el);
+  unobserve = (el: Element) => void (this.observed = this.observed.filter((x) => x !== el));
+  disconnect = () => void (this.observed = []);
+  fire(targets: Element[], isIntersecting: boolean) {
+    act(() => this.cb(targets.map((target) => ({ target, isIntersecting }))));
+  }
+}
+
+/** Muro de 120 canales en 6 columnas de 20, como el tope del layout. */
+const BIG_WALL = {
+  id: 'big',
+  name: 'Big',
+  layout: {
+    showMetrics: false,
+    columns: Array.from({ length: 6 }, (_, c) => ({
+      groups: [
+        {
+          title: `COL${c}`,
+          channels: Array.from({ length: 20 }, (_, i) => ({
+            channel: `XX.S${c * 20 + i}..BHZ`,
+            label: `S${c * 20 + i}`,
+          })),
+        },
+      ],
+    })),
+  },
+};
+
+describe('SpectronetWall — montaje perezoso y tope', () => {
+  beforeEach(() => {
+    mounts.now = 0;
+    mounts.max = 0;
+    vi.useFakeTimers();
+    vi.stubGlobal('IntersectionObserver', FakeIO);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('muro de 120 todo visible con maxLiveStrips=12 → nunca más de 12 canvases', () => {
+    render(<SpectronetWall wall={BIG_WALL} stripWidth={240} stripHeight={28} maxLiveStrips={MOBILE_MAX_LIVE_STRIPS} />);
+    expect(FakeIO.last.observed).toHaveLength(120);
+    FakeIO.last.fire(FakeIO.last.observed, true);
+    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
+    expect(screen.getAllByTestId('live-canvas')).toHaveLength(12);
+    expect(screen.getAllByTestId('strip')).toHaveLength(120);
+    expect(mounts.max).toBe(12);
+  });
+
+  it('una tira que sale y vence la gracia se desmonta', () => {
+    render(<SpectronetWall wall={BIG_WALL} stripWidth={240} stripHeight={28} />);
+    const all = [...FakeIO.last.observed];
+    FakeIO.last.fire(all.slice(0, 3), true);
+    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
+    expect(screen.getAllByTestId('live-canvas')).toHaveLength(3);
+    FakeIO.last.fire([all[0]], false);
+    act(() => vi.advanceTimersByTime(EXIT_GRACE_MS));
+    const live = screen.getAllByTestId('live-canvas').map((n) => n.getAttribute('data-channel'));
+    expect(live).toEqual(['XX.S1..BHZ', 'XX.S2..BHZ']);
+  });
+
+  it('sin maxLiveStrips (cartelera) no hay tope: todo lo visible se monta', () => {
+    render(<SpectronetWall wall={BIG_WALL} stripWidth={240} stripHeight={28} />);
+    FakeIO.last.fire(FakeIO.last.observed, true);
+    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
+    expect(screen.getAllByTestId('live-canvas')).toHaveLength(120);
+  });
+});
+
+describe('SpectronetWall — columna activa (móvil < 640 px)', () => {
+  beforeEach(() => {
+    mounts.now = 0;
+    mounts.max = 0;
+    vi.useFakeTimers();
+    vi.stubGlobal('IntersectionObserver', FakeIO);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('con columna activa 3 solo se montan las tiras de esa columna', () => {
+    render(<SpectronetWall wall={BIG_WALL} stripHeight={28} activeColumn={2} />);
+    FakeIO.last.fire(FakeIO.last.observed, true);
+    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
+    const channels = screen.getAllByTestId('strip').map((n) => n.getAttribute('data-channel'));
+    expect(channels).toHaveLength(20);
+    expect(channels.every((ch) => /^XX\.S(4\d|5\d)\.\.BHZ$/.test(ch ?? ''))).toBe(true);
+    // Ninguna tira de la columna 1 abre WS.
+    const live = screen.getAllByTestId('live-canvas').map((n) => n.getAttribute('data-channel'));
+    expect(live.some((ch) => ch === 'XX.S0..BHZ')).toBe(false);
+    expect(live).toHaveLength(20);
+  });
+
+  it('sin columna activa se renderizan todas', () => {
+    render(<SpectronetWall wall={BIG_WALL} stripHeight={28} />);
+    expect(screen.getAllByTestId('strip')).toHaveLength(120);
+  });
+});
+
+describe('SpectronetWall — raíz del observer', () => {
+  beforeEach(() => vi.stubGlobal('IntersectionObserver', FakeIO));
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubMobile() {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+    );
+  }
+
+  it('ancho fijo en móvil: el muro scrollea solo, el observer usa su contenedor como root', () => {
+    stubMobile();
+    render(<SpectronetWall wall={wall} stripWidth={240} stripHeight={28} />);
+    const root = FakeIO.last.options?.root;
+    expect(root).toBeInstanceOf(HTMLElement);
+    expect(root).toBe(screen.getByTestId('spectronet-wall'));
+  });
+
+  it('ancho fluido (página): scrollea la página, root = viewport', () => {
+    stubMobile();
+    render(<SpectronetWall wall={wall} stripHeight={28} />);
+    expect(FakeIO.last.options?.root ?? null).toBeNull();
+  });
+
+  it('ancho fijo en desktop: root = viewport', () => {
+    render(<SpectronetWall wall={wall} stripWidth={240} stripHeight={28} />);
+    expect(FakeIO.last.options?.root ?? null).toBeNull();
+  });
+});
+
+describe('computeStripWidth', () => {
+  // padding 12*2 y gap 12 del contenedor; etiqueta de 96 px.
+  it('una columna ocupa todo el ancho del contenedor', () => {
+    expect(computeStripWidth({ containerWidth: 360, columns: 1, fitAll: false })).toBe(360 - 24 - 96);
+  });
+  it('pantalla grande: todas las columnas entran sin scroll X aunque queden angostas', () => {
+    const w = computeStripWidth({ containerWidth: 1200, columns: 8, fitAll: true });
+    expect((w + 96) * 8 + 12 * 7 + 24).toBeLessThanOrEqual(1200);
+  });
+  it('tablet: las columnas no bajan del mínimo (scroll X dentro del contenedor)', () => {
+    const w = computeStripWidth({ containerWidth: 700, columns: 5, fitAll: false });
+    expect(w + 96).toBeGreaterThanOrEqual(240);
+  });
+  it('sin medir todavía devuelve un ancho positivo', () => {
+    expect(computeStripWidth({ containerWidth: 0, columns: 3, fitAll: false })).toBeGreaterThan(0);
   });
 });

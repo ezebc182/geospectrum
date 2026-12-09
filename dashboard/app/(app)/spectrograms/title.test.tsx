@@ -4,7 +4,7 @@
  * Nadie cubría el texto literal — una mutación de charts.spectrogramsPage.title
  * no hacía fallar ningún test existente (ver task-C1-report.md, fix round 1).
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -32,6 +32,9 @@ vi.mock('@/lib/api', () => ({
     getSpectrogram: vi.fn().mockResolvedValue({ success: false, image: null, metadata: null }),
   },
 }));
+
+// El Muro (default desde F3) pide muros por red: fuera de este test.
+vi.mock('@/components/WallView', () => ({ WallView: () => null }));
 
 function renderPage(locale: 'es-AR' | 'en', messages: typeof es | typeof en) {
   render(
@@ -64,6 +67,10 @@ describe('SpectrogramsLivePage — título', () => {
 });
 
 describe('SpectrogramsLivePage — columnas (mobile)', () => {
+  // El selector de columnas es de la pestaña Tarjetas (transitoria en F3).
+  beforeEach(() => {
+    searchParamsMock.current = new URLSearchParams('tab=cards');
+  });
   const stubPhone = (phone: boolean) =>
     vi.stubGlobal('matchMedia', (q: string) => ({
       matches: phone && q.includes('max-width'),

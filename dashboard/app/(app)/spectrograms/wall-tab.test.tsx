@@ -1,9 +1,10 @@
 /**
- * Pestaña "Muro" de /spectrograms (PR-W2): la vista de tarjetas es el
- * default y la pestaña Muro monta WallManager solo cuando ?tab=wall.
+ * Pestañas de /spectrograms (F3): Muro es el default, Editor monta el
+ * WallManager actual y Tarjetas queda transitoria. Un tab inactivo NO se
+ * monta (sin tiras vivas escondidas).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
 import es from '@/messages/es.json';
@@ -34,7 +35,12 @@ vi.mock('@/lib/api', () => ({
 }));
 
 vi.mock('@/components/WallManager', () => ({
-  WallManager: () => <div data-testid="wall-manager" />,
+  WallManager: ({ initialWallId }: { initialWallId?: string }) => (
+    <div data-testid="wall-manager" data-initial-wall={initialWallId ?? ''} />
+  ),
+}));
+vi.mock('@/components/WallView', () => ({
+  WallView: () => <div data-testid="wall-view" />,
 }));
 
 function renderPage() {
@@ -51,17 +57,42 @@ afterEach(() => {
   searchParamsMock.current = new URLSearchParams();
 });
 
-describe('SpectrogramsLivePage — pestaña Muro', () => {
-  it('sin query muestra la vista de tarjetas (sin WallManager)', async () => {
+describe('SpectrogramsLivePage — pestañas', () => {
+  it('sin query muestra el Muro (y no el Editor)', async () => {
     renderPage();
-    // getLiveChannels() resuelve async — se espera el asentamiento para que
-    // el setState post-render quede envuelto en act() (evita el warning).
-    await waitFor(() => expect(screen.queryByTestId('wall-manager')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('wall-view')).toBeTruthy());
+    expect(screen.queryByTestId('wall-manager')).toBeNull();
   });
 
-  it('con ?tab=wall monta el WallManager', async () => {
-    searchParamsMock.current = new URLSearchParams('tab=wall');
+  it('deep link ?tab=editor&wall=<id> abre el Editor con ese muro, sin montar el Muro', async () => {
+    searchParamsMock.current = new URLSearchParams('tab=editor&wall=w1');
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('wall-manager')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('wall-manager').dataset.initialWall).toBe('w1'));
+    expect(screen.queryByTestId('wall-view')).toBeNull();
+  });
+
+  it('?tab=cards sigue mostrando las tarjetas durante F3', async () => {
+    searchParamsMock.current = new URLSearchParams('tab=cards');
+    renderPage();
+    await waitFor(() => expect(screen.queryByTestId('wall-view')).toBeNull());
+    expect(screen.queryByTestId('wall-manager')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Tarjetas' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('un valor desconocido de ?tab= cae al Muro', async () => {
+    searchParamsMock.current = new URLSearchParams('tab=xyz&wall=w1');
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('wall-view')).toBeTruthy());
+    expect(screen.getByRole('tab', { name: 'Muro' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('las pestañas miden ≥ 44 px y cambiar de pestaña conserva ?wall= sin scrollear', async () => {
+    searchParamsMock.current = new URLSearchParams('tab=wall&wall=w1');
+    renderPage();
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Muro', 'Editor', 'Tarjetas']);
+    for (const tab of tabs) expect(tab).toHaveClass('min-h-11');
+    fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+    expect(routerMock.replace).toHaveBeenCalledWith('/spectrograms?tab=editor&wall=w1', { scroll: false });
   });
 });
