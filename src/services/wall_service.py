@@ -8,6 +8,7 @@ en vivo lo sigue resolviendo live-channels por debajo.
 
 import json
 import re
+import secrets
 import unicodedata
 from functools import cache
 from typing import Literal
@@ -21,6 +22,7 @@ from src.models.wall import (  # noqa: F401
     MAX_WALL_CHANNELS,
     MAX_WALL_COLUMNS,
     MAX_WALL_TEXT_LEN,
+    SharedWallPublic,
     WallLayoutModel,
     WallPublic,
 )
@@ -303,20 +305,25 @@ class WallNameConflictError(Exception):
 
 _MAX_NAME_SUFFIX = 50
 
-_WALL_COLUMNS = "id, name, layout, created_at, updated_at"
+# Sin la columna del token a propósito: solo se expone si está seteado
+_WALL_COLUMNS = (
+    "id, name, layout, created_at, updated_at, (share_token IS NOT NULL) AS is_shared"
+)
+
+
+def _decode_layout(layout):
+    # asyncpg no decodifica JSONB a dict (a diferencia de psycopg)
+    return json.loads(layout) if isinstance(layout, str) else layout
 
 
 def _row_to_public(row: asyncpg.Record) -> WallPublic:
-    layout = row["layout"]
-    # asyncpg no decodifica JSONB a dict (a diferencia de psycopg)
-    if isinstance(layout, str):
-        layout = json.loads(layout)
     return WallPublic(
         id=row["id"],
         name=row["name"],
-        layout=layout,
+        layout=_decode_layout(row["layout"]),
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        is_shared=row["is_shared"],
     )
 
 
@@ -398,3 +405,39 @@ class WallService:
             )
         if result == "DELETE 0":
             raise WallNotFoundError(f"Wall {wall_id} not found")
+
+    async def share(self, wall_id: UUID, user_id: UUID) -> str:
+        """Crea o ROTA el token del enlace (el anterior deja de servir). Ownership en el WHERE."""
+        token = secrets.token_urlsafe(16)  # 128 bits, 22 chars
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "UPDATE walls SET share_token = $3 WHERE id = $1 AND user_id = $2 "
+                "RETURNING share_token",
+                wall_id,
+                user_id,
+                token,
+            )
+        if row is None:
+            raise WallNotFoundError(f"Wall {wall_id} not found")
+        return row["share_token"]
+
+    async def unshare(self, wall_id: UUID, user_id: UUID) -> None:
+        """Revoca el enlace. Idempotente para el dueño; muro ajeno o inexistente → 404."""
+        async with self._pool.acquire() as conn:
+            result = await conn.execute(
+                "UPDATE walls SET share_token = NULL WHERE id = $1 AND user_id = $2",
+                wall_id,
+                user_id,
+            )
+        if result == "UPDATE 0":
+            raise WallNotFoundError(f"Wall {wall_id} not found")
+
+    async def get_shared(self, token: str) -> SharedWallPublic | None:
+        """Busca por token; el WHERE es el token mismo (posesión = autorización)."""
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT name, layout FROM walls WHERE share_token = $1", token
+            )
+        if row is None:
+            return None
+        return SharedWallPublic(name=row["name"], layout=_decode_layout(row["layout"]))

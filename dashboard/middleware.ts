@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { RESUME_PARAM, RESUME_SHARED_WALL, SHARED_WALL_PATH } from '@/lib/pending-shared-wall';
 import { SESSION_COOKIE_NAME, verifySession } from '@/lib/verify-session';
 
 /**
@@ -74,6 +75,13 @@ export async function middleware(request: NextRequest) {
   }
 
   const loginUrl = new URL(LOGIN_PATH, request.url);
+  // Enlace compartido (F8): el token va en el fragmento y el servidor no lo
+  // ve. La Location sale SIN fragmento propio para que el navegador arrastre
+  // el original; la marca fija (no una URL libre: sin open redirect) le dice
+  // a /login que lo guarde para volver al enlace.
+  if (pathname === SHARED_WALL_PATH) {
+    loginUrl.searchParams.set(RESUME_PARAM, RESUME_SHARED_WALL);
+  }
   return NextResponse.redirect(loginUrl);
 }
 

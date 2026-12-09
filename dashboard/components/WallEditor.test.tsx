@@ -129,7 +129,8 @@ describe('WallEditor', () => {
     arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
     renderManager('w1');
     await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Andes'));
-    expect(screen.getByTestId('preview-wall').textContent).toBe('Andes');
+    // La preview es lazy(): su import puede resolver después de cargar el nombre
+    expect((await screen.findByTestId('preview-wall')).textContent).toBe('Andes');
   });
 
   it('deep link con id ajeno o borrado: cae a muro nuevo, nunca edita algo que no es suyo', async () => {

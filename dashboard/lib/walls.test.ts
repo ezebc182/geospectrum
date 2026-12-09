@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiStatusError } from './auth';
-import { copyWallTemplate, createWall, deleteWall, getWallTemplates, importWall, listWalls, updateWall } from './walls';
+import {
+  copyWallTemplate,
+  createWall,
+  deleteWall,
+  getSharedWall,
+  getWallTemplates,
+  importWall,
+  listWalls,
+  shareWall,
+  sharedWallUrl,
+  unshareWall,
+  updateWall,
+} from './walls';
 
 const LAYOUT = { columns: [{ groups: [] }], showMetrics: false };
 
@@ -118,5 +130,39 @@ describe('plantillas', () => {
     expect(await importWall(file, { dryRun: true })).toBeNull();
     mockFetch(422, { detail: 'archivo inválido en version' });
     await expect(importWall(file, { dryRun: true })).rejects.toThrow('archivo inválido en version');
+  });
+
+  describe('enlace compartido', () => {
+    it('shareWall hace POST /walls/{id}/share y devuelve el token', async () => {
+      const spy = mockFetch(200, { token: 'T'.repeat(22) });
+      expect(await shareWall('w1')).toEqual({ token: 'T'.repeat(22) });
+      const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+      expect(url).toMatch(/\/walls\/w1\/share$/);
+      expect(init.method).toBe('POST');
+    });
+
+    it('unshareWall: 204 → true, 401 → false, 404 → ApiStatusError', async () => {
+      const spy = mockFetch(204);
+      await expect(unshareWall('w1')).resolves.toBe(true);
+      expect((spy.mock.calls[0] as [string, RequestInit])[1].method).toBe('DELETE');
+      mockFetch(401);
+      await expect(unshareWall('w1')).resolves.toBe(false);
+      mockFetch(404);
+      await expect(unshareWall('w1')).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('getSharedWall: 404 y 429 llegan como ApiStatusError con su status', async () => {
+      const spy = mockFetch(200, { name: 'A', layout: LAYOUT });
+      expect(await getSharedWall('abc_-')).toEqual({ name: 'A', layout: LAYOUT });
+      expect(spy.mock.calls[0][0]).toMatch(/\/walls\/shared\/abc_-$/);
+      mockFetch(404, { detail: 'Shared wall not found' });
+      await expect(getSharedWall('x')).rejects.toMatchObject({ status: 404 });
+      mockFetch(429, { detail: 'Too many attempts' });
+      await expect(getSharedWall('x')).rejects.toMatchObject({ status: 429 });
+    });
+
+    it('la URL del enlace lleva el token en el fragmento, no en el path', () => {
+      expect(sharedWallUrl('https://geospectrum.org', 'TOK')).toBe('https://geospectrum.org/spectrograms/shared#TOK');
+    });
   });
 });

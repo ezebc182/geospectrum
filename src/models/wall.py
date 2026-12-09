@@ -88,6 +88,8 @@ class WallPublic(BaseModel):
     layout: dict
     created_at: datetime
     updated_at: datetime
+    # El token NUNCA viaja en el CRUD: solo si existe (lo devuelve únicamente POST /share)
+    is_shared: bool = False
 
 
 class WallPublicWithReport(WallPublic):
@@ -116,3 +118,16 @@ class WallImportPreview(BaseModel):
     name: str
     layout: dict
     rejected: list[dict]
+
+
+class WallShareToken(BaseModel):
+    """Respuesta de POST /walls/{id}/share: el único lugar donde sale el token."""
+
+    token: str
+
+
+class SharedWallPublic(BaseModel):
+    """GET /walls/shared/{token}: SOLO nombre y layout (sin id, dueño ni fechas)."""
+
+    name: str
+    layout: dict

@@ -35,6 +35,8 @@ interface WallActionsProps {
   canExport: boolean;
   onExport: () => void;
   onImport: () => void;
+  /** Enlace compartido: solo para un muro propio (misma condición que canEdit). */
+  onShare: () => void;
 }
 
 const BAR_BUTTON = 'inline-flex min-h-11 items-center rounded-md border px-3 text-sm';
@@ -50,6 +52,7 @@ export function WallActions({
   canExport,
   onExport,
   onImport,
+  onShare,
 }: WallActionsProps) {
   const t = useTranslations('charts.spectrogramsPage.wall');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -61,6 +64,7 @@ export function WallActions({
     { key: 'duplicate', label: t('duplicate'), onSelect: onDuplicate },
     ...(canExport ? [{ key: 'export', label: t('export'), onSelect: onExport }] : []),
     { key: 'import', label: t('import'), onSelect: onImport },
+    ...(canEdit ? [{ key: 'share', label: t('share'), onSelect: onShare }] : []),
     ...(canEdit ? [{ key: 'delete', label: t('delete'), onSelect: () => setConfirmOpen(true), destructive: true }] : []),
   ];
 

@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000',
   },
+  // Página del enlace compartido (F8): el token va en el fragmento, que los
+  // navegadores no mandan en Referer; esto es defensa en profundidad.
+  async headers() {
+    return [{ source: '/spectrograms/shared', headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }] }];
+  },
 };
 
 export default withNextIntl(nextConfig);

@@ -94,6 +94,20 @@ describe('middleware — allowlist de rutas públicas', () => {
     expect(response.headers.get('location')).toBe('http://localhost:3008/login');
   });
 
+  it('el enlace compartido sin sesión va a /login con la marca de vuelta y SIN fragmento propio', async () => {
+    // Sin '#' en la Location el navegador conserva el fragmento original (el token)
+    const response = await middleware(makeRequest('/spectrograms/shared'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3008/login?resume=shared-wall');
+  });
+
+  it('el enlace compartido CON sesión pasa (la página exige sesión, no la saltea)', async () => {
+    const response = await middleware(makeRequest('/spectrograms/shared', await signSessionToken()));
+
+    expect(isPassThrough(response)).toBe(true);
+  });
+
   it('una ruta de (app) con cookie de firma inválida redirige a /login', async () => {
     // Regresión: la allowlist no debe convertir un token trucho en sesión.
     const response = await middleware(makeRequest('/settings', 'token-trucho'));

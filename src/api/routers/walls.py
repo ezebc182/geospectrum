@@ -5,22 +5,28 @@ WHERE; acá solo se exige sesión y se mapean excepciones a HTTP. El 404 de un
 muro ajeno es idéntico al de uno inexistente a propósito.
 """
 
+import logging
+import re
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from src.api.deps import get_current_user
 from src.models.user import CurrentUser
 from src.models.wall import (
     MAX_WALL_IMPORT_BYTES,
+    SharedWallPublic,
     WallCreate,
     WallImport,
     WallImportPreview,
     WallPublic,
     WallPublicWithReport,
+    WallShareToken,
     WallUpdate,
 )
+from src.services.auth_service import Login2FAAttemptLimiter, TooManyTotpAttemptsError
 from src.services.wall_service import (
     InvalidWallLayoutError,
     WallNameConflictError,
@@ -31,11 +37,22 @@ from src.services.wall_service import (
     validate_wall_layout,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/walls", tags=["walls"])
+
+# Formato exacto de secrets.token_urlsafe(16): lo demás ni llega a la base
+_SHARE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")
+# UNA sola respuesta para inválido/inexistente/revocado/rotado: mismos bytes
+_SHARED_NOT_FOUND = {"detail": "Shared wall not found"}
 
 
 def _get_wall_service(request: Request) -> WallService:
     return request.app.state.wall_service
+
+
+def _get_wall_share_limiter(request: Request) -> Login2FAAttemptLimiter:
+    return request.app.state.wall_share_limiter
 
 
 def _parse_wall_id(wall_id: str) -> UUID:
@@ -57,6 +74,37 @@ async def get_global_wall() -> dict:
 async def get_wall_templates() -> list[dict]:
     """Plantillas del sistema: Global + regiones temáticas (públicas, de solo lectura)."""
     return build_wall_templates()
+
+
+@router.get("/shared/{token}", response_model=SharedWallPublic)
+async def get_shared_wall(
+    token: str,
+    current_user: CurrentUser = Depends(get_current_user),
+    wall_service: WallService = Depends(_get_wall_service),
+    limiter: Login2FAAttemptLimiter = Depends(_get_wall_share_limiter),
+):
+    """Muro compartido por enlace: solo `{name, layout}`, para importarlo como copia.
+
+    Rate limit por usuario contando SOLO fallos (mide enumeración): se chequea
+    ANTES de tocar la base, así que ya limitado ni un token válido responde.
+    Si Redis está caído se PERMITE (patrón /beta-signups): la defensa real es
+    la entropía de 128 bits del token; el limiter es una mitigación extra.
+    """
+    try:
+        await limiter.check_not_locked(current_user.id)
+    except TooManyTotpAttemptsError:
+        return JSONResponse(status_code=429, content={"detail": "Too many attempts"})
+    except Exception:
+        logger.warning("Rate-limiter de /walls/shared no disponible: se permite", exc_info=True)
+
+    wall = await wall_service.get_shared(token) if _SHARE_TOKEN_RE.match(token) else None
+    if wall is None:
+        try:
+            await limiter.register_failure(current_user.id)
+        except Exception:
+            logger.warning("No se pudo registrar el fallo de /walls/shared", exc_info=True)
+        return JSONResponse(status_code=404, content=_SHARED_NOT_FOUND)
+    return wall
 
 
 @router.post(
@@ -176,5 +224,31 @@ async def delete_wall(
 ):
     try:
         await wall_service.delete(_parse_wall_id(wall_id), current_user.id)
+    except WallNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/{wall_id}/share", response_model=WallShareToken)
+async def share_wall(
+    wall_id: str,
+    current_user: CurrentUser = Depends(get_current_user),
+    wall_service: WallService = Depends(_get_wall_service),
+) -> WallShareToken:
+    """Activa el enlace o lo ROTA si ya existía (el anterior deja de servir)."""
+    try:
+        token = await wall_service.share(_parse_wall_id(wall_id), current_user.id)
+    except WallNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return WallShareToken(token=token)
+
+
+@router.delete("/{wall_id}/share", status_code=204)
+async def unshare_wall(
+    wall_id: str,
+    current_user: CurrentUser = Depends(get_current_user),
+    wall_service: WallService = Depends(_get_wall_service),
+):
+    try:
+        await wall_service.unshare(_parse_wall_id(wall_id), current_user.id)
     except WallNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

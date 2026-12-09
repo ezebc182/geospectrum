@@ -11,7 +11,46 @@ Campos siempre presentes en cada línea:
 """
 
 import logging
+import re
 import sys
+
+# El token del enlace compartido es credencial portadora: no debe quedar en logs
+_SHARED_WALL_PATH_RE = re.compile(r"/walls/shared/[^/\s?\"]+")
+_REDACTED = "/walls/shared/<redacted>"
+
+
+def _redact(value):
+    return _SHARED_WALL_PATH_RE.sub(_REDACTED, value) if isinstance(value, str) else value
+
+
+class TokenRedactFilter(logging.Filter):
+    """Reescribe `/walls/shared/<token>` en msg y args. Nunca descarta el registro.
+
+    El access log de uvicorn trae el path en `args` y su AccessFormatter
+    desempaqueta esa tupla: se redacta elemento a elemento, sin cambiar la forma.
+    Si el path está en el `msg` (p. ej. un f-string), se aplana el mensaje
+    formateado: redactar el `msg` solo podría comerse un `%s` y romper el formato.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_redact(a) for a in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {k: _redact(v) for k, v in record.args.items()}
+        if isinstance(record.msg, str) and _SHARED_WALL_PATH_RE.search(record.msg):
+            try:
+                record.msg, record.args = _redact(record.getMessage()), None
+            except Exception:
+                record.msg = _redact(record.msg)
+        return True
+
+
+def install_token_redaction() -> None:
+    """Filtro en el logger `uvicorn.access` (no propaga a la raíz: tiene handler
+    propio). Idempotente. Los filtros de logger sobreviven al dictConfig de uvicorn."""
+    access = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, TokenRedactFilter) for f in access.filters):
+        access.addFilter(TokenRedactFilter())
 
 
 def configure_logging(level: str = "INFO") -> None:
@@ -24,6 +63,7 @@ def configure_logging(level: str = "INFO") -> None:
         level: Nivel de logging (DEBUG, INFO, WARNING, ERROR, CRITICAL).
                Corresponde a la env var LOG_LEVEL.
     """
+    install_token_redaction()
     try:
         from pythonjsonlogger import jsonlogger
     except ImportError as exc:  # pragma: no cover
@@ -56,6 +96,7 @@ def configure_logging(level: str = "INFO") -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(_SeismicJsonFormatter(fmt))
+    handler.addFilter(TokenRedactFilter())
 
     # Importar el filter aquí para evitar import circular en startup.
     # request_context importa a logging, pero logging_config no importa

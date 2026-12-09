@@ -381,6 +381,8 @@ export interface WallResponse {
 export interface Wall extends WallResponse {
   created_at: string;
   updated_at: string;
+  /** Tiene enlace compartido activo. El token NUNCA viene en el CRUD (solo en POST /share). */
+  is_shared?: boolean;
 }
 
 /**

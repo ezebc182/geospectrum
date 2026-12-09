@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiStatusError, getTurnstileSiteKey, login, verifyTotpLogin } from '@/lib/auth';
 import { resolveGoogleOAuthError } from '@/lib/login-errors';
+import { stashPendingSharedWall, takePendingSharedWallUrl } from '@/lib/pending-shared-wall';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -92,6 +93,11 @@ function LoginPageContent() {
     if (oauthError) {
       setErrorCode(oauthError);
     }
+  }, [searchParams]);
+
+  // Vuelta al enlace compartido: el fragmento llegó con el redirect del middleware
+  React.useEffect(() => {
+    stashPendingSharedWall(searchParams, window.location.hash);
   }, [searchParams]);
 
   const [formErrorKey, setFormErrorKey] = React.useState<FormErrorKey | null>(null);
@@ -179,7 +185,7 @@ function LoginPageContent() {
         return;
       }
       // Navegación dura: el middleware ve la cookie nueva y (app) se hidrata de cero.
-      window.location.href = '/';
+      window.location.href = takePendingSharedWallUrl() ?? '/';
     } catch (err: unknown) {
       setFormErrorKey(errorKeyFor(err, 'passwordErrors.invalidCredentials'));
       resetTurnstile();
@@ -193,7 +199,7 @@ function LoginPageContent() {
     setSubmitting(true);
     try {
       await verifyTotpLogin(code);
-      window.location.href = '/';
+      window.location.href = takePendingSharedWallUrl() ?? '/';
     } catch (err: unknown) {
       setFormErrorKey(errorKeyFor(err, 'passwordErrors.invalidCode'));
       setCode('');
