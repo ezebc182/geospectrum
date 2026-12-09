@@ -3,21 +3,25 @@
  * `?wall=` gana, id desconocido → Global, y en móvil una columna por vez con
  * tope de 12 tiras vivas.
  */
+import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import es from '@/messages/es.json';
+import { ApiStatusError } from '@/lib/auth';
+import { CARDS_MIGRATED_KEY, CARDS_STORAGE_KEY } from '@/lib/cards-migration';
 import { MOBILE_MAX_LIVE_STRIPS } from '@/lib/live-strip-scheduler';
 import { SPECTROGRAMS_WALL_STORAGE_KEY, WALL_STORAGE_KEY } from '@/lib/wall-selection';
+import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
 import { WallView } from './WallView';
 
 const { searchParamsMock, routerMock, wallsMock, apiMock } = vi.hoisted(() => ({
   // Referencias ESTABLES: un router con identidad nueva por render cuelga vitest.
   searchParamsMock: { current: new URLSearchParams('tab=wall') },
   routerMock: { replace: vi.fn() },
-  wallsMock: { listWalls: vi.fn() },
-  apiMock: { getGlobalWall: vi.fn() },
+  wallsMock: { listWalls: vi.fn(), createWall: vi.fn() },
+  apiMock: { getGlobalWall: vi.fn(), getLiveChannels: vi.fn() },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -74,14 +78,16 @@ function stubViewport(width: number) {
   );
 }
 
-function renderView() {
-  render(
+function renderView(strict = false) {
+  const tree = (
     <NextIntlClientProvider locale="es-AR" messages={es}>
-      <SWRConfig value={{ provider: () => new Map() }}>
+      {/* En StrictMode la lista ya está en caché: el efecto doble corre CON sesión. */}
+      <SWRConfig value={{ provider: () => new Map(), fallback: strict ? { 'walls-list': [] } : {} }}>
         <WallView />
       </SWRConfig>
     </NextIntlClientProvider>
   );
+  render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 const shownWall = () => screen.findByTestId('wall');
@@ -89,6 +95,7 @@ const shownWall = () => screen.findByTestId('wall');
 beforeEach(() => {
   wallsMock.listWalls.mockResolvedValue([mine('w1', 'Andes'), mine('w2', 'Japón')]);
   apiMock.getGlobalWall.mockResolvedValue(GLOBAL);
+  apiMock.getLiveChannels.mockResolvedValue(LIVE);
 });
 
 afterEach(() => {
@@ -163,5 +170,152 @@ describe('WallView — responsive', () => {
     await waitFor(async () => expect((await shownWall()).dataset.maxLive).toBe(String(MOBILE_MAX_LIVE_STRIPS)));
     expect((await shownWall()).dataset.activeColumn).toBe('undefined');
     expect(screen.queryByRole('group', { name: 'Columnas del muro' })).toBeNull();
+  });
+});
+
+// --- Migración Tarjetas → "Mis estaciones" (F4) ---------------------------
+
+const card = (id: string, name: string) => ({
+  id,
+  name,
+  country: 'X',
+  lat: 0,
+  lon: 0,
+  population: 0,
+  riskLevel: 'high',
+});
+const LIVE = [
+  { city_id: 'santiago', channel: 'C1.MT05.00.HHZ' },
+  { city_id: 'tokyo', channel: 'IU.MAJO.00.BHZ' },
+  { city_id: 'lima', channel: 'IU.NNA.00.BHZ' },
+];
+// 3 con canal vivo + 1 sin canal + 1 lugar libre (escenario del spec).
+const CARDS_RAW = JSON.stringify([
+  card('santiago', 'Santiago'),
+  card('tokyo', 'Tokio'),
+  card('lima', 'Lima'),
+  card('quito', 'Quito'),
+  card('custom-mi-casa--32.90--68.80', 'Mi casa'),
+]);
+const created = (name: string) => ({ ...mine('mis', name), layout: { columns: [], showMetrics: false } });
+const marker = () => window.localStorage.getItem(CARDS_MIGRATED_KEY);
+
+describe('WallView — migración de tarjetas', () => {
+  beforeEach(() => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, CARDS_RAW);
+    wallsMock.createWall.mockImplementation(async ({ name }: { name: string }) => created(name));
+  });
+
+  it('crea "Mis estaciones" con un grupo por ciudad con canal, avisa lo no migrado y selecciona el muro', async () => {
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(wallsMock.createWall).toHaveBeenCalledTimes(1);
+    const payload = wallsMock.createWall.mock.calls[0][0];
+    expect(payload.name).toBe('Mis estaciones');
+    expect(payload.layout.columns[0].groups.map((g: { title: string }) => g.title)).toEqual([
+      'Santiago',
+      'Tokio',
+      'Lima',
+    ]);
+    expect(JSON.parse(marker()!).wallId).toBe('mis');
+    const items = (await screen.findAllByRole('listitem')).map((li) => li.textContent);
+    expect(items).toEqual([expect.stringContaining('Quito'), expect.stringContaining('Mi casa')]);
+    await waitFor(async () => expect((await shownWall()).dataset.wallId).toBe('mis'));
+    expect(routerMock.replace).toHaveBeenCalledWith('/spectrograms?tab=wall&wall=mis', { scroll: false });
+    expect(window.localStorage.getItem(CARDS_STORAGE_KEY)).toBe(CARDS_RAW);
+  });
+
+  it('dos montajes = un solo POST y el aviso no se repite', async () => {
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    cleanup();
+    renderView();
+    await shownWall();
+    await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalledTimes(2));
+    expect(wallsMock.createWall).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Cerrar aviso' })).toBeNull();
+  });
+
+  it('StrictMode (efecto doble con la lista ya en caché) no duplica el POST', async () => {
+    renderView(true);
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(wallsMock.createWall).toHaveBeenCalledTimes(1);
+  });
+
+  it('409 (nombre tomado) → reintenta con sufijo, sin pisar el muro existente', async () => {
+    wallsMock.createWall
+      .mockRejectedValueOnce(new ApiStatusError(409, 'taken'))
+      .mockRejectedValueOnce(new ApiStatusError(409, 'taken'));
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(wallsMock.createWall.mock.calls.map((c) => c[0].name)).toEqual([
+      'Mis estaciones',
+      'Mis estaciones (2)',
+      'Mis estaciones (3)',
+    ]);
+  });
+
+  it('POST fallido → aviso de error, SIN marca, y reintenta en el siguiente montaje', async () => {
+    wallsMock.createWall.mockRejectedValueOnce(new ApiStatusError(422, 'bad'));
+    renderView();
+    expect(await screen.findByText(/próximo ingreso/)).toBeTruthy();
+    expect(marker()).toBeNull();
+    cleanup();
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(wallsMock.createWall).toHaveBeenCalledTimes(2);
+    expect(window.localStorage.getItem(CARDS_STORAGE_KEY)).toBe(CARDS_RAW);
+  });
+
+  it('cinco 409 seguidos → error sin marca', async () => {
+    wallsMock.createWall.mockRejectedValue(new ApiStatusError(409, 'taken'));
+    renderView();
+    expect(await screen.findByText(/próximo ingreso/)).toBeTruthy();
+    expect(wallsMock.createWall).toHaveBeenCalledTimes(5);
+    expect(marker()).toBeNull();
+  });
+
+  it('sin tarjetas con canal → no crea muro, avisa y marca', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify([card('quito', 'Quito')]));
+    renderView();
+    expect(await screen.findByText(/no se creó un muro/)).toBeTruthy();
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+    expect(JSON.parse(marker()!).wallId).toBeNull();
+  });
+
+  it('JSON de tarjetas roto → no crea nada y no toca la clave', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, '{roto');
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(CARDS_STORAGE_KEY)).toBe('{roto');
+  });
+
+  it('las 12 ciudades por defecto (no elegidas por el usuario) → no crea muro y marca', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(HIGH_RISK_SEISMIC_CITIES.slice(0, 12)));
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(apiMock.getLiveChannels).not.toHaveBeenCalled();
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+  });
+
+  it('backend sin canales vivos → no crea muro NI marca (reintenta cuando vuelvan los datos)', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(HIGH_RISK_SEISMIC_CITIES.slice(0, 3)));
+    apiMock.getLiveChannels.mockResolvedValue([]);
+    renderView();
+    await waitFor(() => expect(apiMock.getLiveChannels).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+    expect(marker()).toBeNull();
+  });
+
+  it('sin sesión no migra ni marca', async () => {
+    wallsMock.listWalls.mockResolvedValue(null);
+    renderView();
+    await shownWall();
+    await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalled());
+    expect(apiMock.getLiveChannels).not.toHaveBeenCalled();
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+    expect(marker()).toBeNull();
   });
 });

@@ -395,30 +395,11 @@
       "modalTitle": "Espectrograma de {city}",
       "viewStationDetail": "Ver detalle de la estación",
       "closeModal": "Cerrar",
-      "noLiveStream": "Esta estación no transmite en tiempo real",
-      "notAllLive": "No todas las estaciones transmiten en tiempo real. Las que no, muestran las últimas 24 h."
+      "noLiveStream": "Esta estación no transmite en tiempo real"
     },
     "spectrogramsPage": {
       "title": "Espectrogramas",
-      "subtitle": "Monitoreo de {count} ubicaciones · {live} con streaming en vivo",
-      "columns": "{count, plural, one {# columna} other {# columnas}}",
-      "columnsLabel": "Columnas",
-      "addCity": "Agregar Ciudad",
-      "liveLegendLabel": "Vivo:",
-      "liveLegendDescription": "streaming SeedLink en tiempo real",
-      "historyLegendLabel": "24h:",
-      "historyLegendDescription": "histórico FDSN, 0.1–20 Hz",
-      "addLocation": "Agregar Ubicación",
-      "closeSelector": "Cerrar el selector",
-      "searchPlacePlaceholder": "Buscar cualquier ciudad o lugar del mundo (ej. Caracas)...",
-      "searchPresetPlaceholder": "...o elegí una de las ciudades de alto riesgo precargadas",
-      "alreadyAdded": "Ya agregaste ese lugar.",
-      "livePill": "vivo",
-      "emptyTitle": "No hay ciudades seleccionadas",
-      "emptyHint": "Agrega ciudades para comenzar a monitorear su actividad sísmica",
-      "addCities": "Agregar Ciudades",
       "wall": {
-        "tabCards": "Tarjetas",
         "tabWall": "Muro",
         "tabEditor": "Editor",
         "catalogTitle": "Canales disponibles",
@@ -480,7 +461,19 @@
         "pickWall": "Elegir muro",
         "globalSection": "Global",
         "columnsNav": "Columnas del muro",
-        "loadingWall": "Cargando muro…"
+        "loadingWall": "Cargando muro…",
+        "migrationWallName": "Mis estaciones",
+        "migrationDone": "Sus tarjetas pasaron al muro «{name}»: {count, plural, one {# estación} other {# estaciones}}.",
+        "migrationNothing": "Ninguna de sus tarjetas tenía canal en vivo: no se creó un muro.",
+        "migrationSkipped": "No se migraron:",
+        "migrationError": "No se pudieron migrar sus tarjetas. Se reintentará en el próximo ingreso.",
+        "migrationDismiss": "Cerrar aviso",
+        "migrationReason": {
+          "noLiveChannel": "sin canal en vivo",
+          "customPlace": "lugar libre, sin estación fija",
+          "duplicateChannel": "mismo canal que otra tarjeta",
+          "overLimit": "supera el máximo de 120 tiras"
+        }
       }
     }
   },
