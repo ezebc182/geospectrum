@@ -395,30 +395,11 @@
       "modalTitle": "{city} spectrogram",
       "viewStationDetail": "View station detail",
       "closeModal": "Close",
-      "noLiveStream": "This station does not stream in real time",
-      "notAllLive": "Not all stations stream in real time. Those that don't show the last 24 h."
+      "noLiveStream": "This station does not stream in real time"
     },
     "spectrogramsPage": {
       "title": "Spectrograms",
-      "subtitle": "Monitoring {count} locations · {live} with live streaming",
-      "columns": "{count, plural, one {# column} other {# columns}}",
-      "columnsLabel": "Columns",
-      "addCity": "Add City",
-      "liveLegendLabel": "Live:",
-      "liveLegendDescription": "real-time SeedLink streaming",
-      "historyLegendLabel": "24h:",
-      "historyLegendDescription": "FDSN history, 0.1–20 Hz",
-      "addLocation": "Add Location",
-      "closeSelector": "Close the selector",
-      "searchPlacePlaceholder": "Search any city or place in the world (e.g. Caracas)...",
-      "searchPresetPlaceholder": "...or pick one of the preloaded high-risk cities",
-      "alreadyAdded": "You already added that place.",
-      "livePill": "live",
-      "emptyTitle": "No cities selected",
-      "emptyHint": "Add cities to start monitoring their seismic activity",
-      "addCities": "Add Cities",
       "wall": {
-        "tabCards": "Cards",
         "tabWall": "Wall",
         "tabEditor": "Editor",
         "catalogTitle": "Available channels",
@@ -480,7 +461,19 @@
         "pickWall": "Choose wall",
         "globalSection": "Global",
         "columnsNav": "Wall columns",
-        "loadingWall": "Loading wall…"
+        "loadingWall": "Loading wall…",
+        "migrationWallName": "My stations",
+        "migrationDone": "Your cards moved to the «{name}» wall: {count, plural, one {# station} other {# stations}}.",
+        "migrationNothing": "None of your cards had a live channel: no wall was created.",
+        "migrationSkipped": "Not migrated:",
+        "migrationError": "Your cards could not be migrated. It will be retried on your next visit.",
+        "migrationDismiss": "Dismiss notice",
+        "migrationReason": {
+          "noLiveChannel": "no live channel",
+          "customPlace": "free place, no fixed station",
+          "duplicateChannel": "same channel as another card",
+          "overLimit": "exceeds the 120-strip maximum"
+        }
       }
     }
   },

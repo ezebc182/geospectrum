@@ -4,13 +4,26 @@
  * Pestaña Muro de /spectrograms (F3): selector + chips de columna + muro.
  * `?wall=` gana sobre lo guardado (clave PROPIA de la página, la cartelera
  * conserva la suya) e id desconocido cae al Global.
+ *
+ * F4: al primer montaje con sesión migra las tarjetas viejas al muro
+ * "Mis estaciones" (ver lib/cards-migration.ts). La marca se escribe SOLO
+ * tras el 201; la clave de tarjetas nunca se toca.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import useSWR from 'swr';
 import { seismicAPI } from '@/lib/api';
+import { ApiStatusError } from '@/lib/auth';
+import {
+  CARDS_MIGRATED_KEY,
+  CARDS_STORAGE_KEY,
+  MIGRATION_MAX_ATTEMPTS,
+  migrationWallName,
+  parseStoredCities,
+  planCardsMigration,
+} from '@/lib/cards-migration';
 import { MOBILE_MAX_LIVE_STRIPS } from '@/lib/live-strip-scheduler';
 import {
   SPECTROGRAMS_WALL_STORAGE_KEY,
@@ -18,8 +31,10 @@ import {
   readWallSelection,
   resolveWall,
 } from '@/lib/wall-selection';
-import { listWalls } from '@/lib/walls';
+import type { Wall } from '@/lib/types';
+import { createWall, listWalls } from '@/lib/walls';
 import { useMediaQuery } from '@/hooks/use-mobile';
+import { CardsMigrationNotice, type CardsMigrationOutcome } from './CardsMigrationNotice';
 import { ColumnChips } from './ColumnChips';
 import { SpectronetWall } from './SpectronetWall';
 import { WallPicker } from './WallPicker';
@@ -32,7 +47,9 @@ export function WallView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // Mismas claves SWR que el Editor: comparten caché.
-  const { data: walls } = useSWR('walls-list', () => listWalls(), { revalidateOnFocus: false });
+  const { data: walls, mutate: mutateWalls } = useSWR('walls-list', () => listWalls(), {
+    revalidateOnFocus: false,
+  });
   const { data: globalWall } = useSWR('walls-global', () => seismicAPI.getGlobalWall(), {
     revalidateOnFocus: false,
   });
@@ -52,6 +69,60 @@ export function WallView() {
   const narrow = useMediaQuery('(max-width: 639px)');
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [activeColumn, setActiveColumn] = useState(0);
+
+  const [migration, setMigration] = useState<CardsMigrationOutcome | null>(null);
+  // Ref y no estado: sobrevive al efecto doble de StrictMode y a revalidaciones de SWR.
+  const migrationStarted = useRef(false);
+  useEffect(() => {
+    // Sin sesión listWalls da null: no hay dónde crear el muro.
+    if (!Array.isArray(walls) || migrationStarted.current) return;
+    migrationStarted.current = true;
+    let cards: string | null;
+    try {
+      if (window.localStorage.getItem(CARDS_MIGRATED_KEY) !== null) return;
+      cards = window.localStorage.getItem(CARDS_STORAGE_KEY);
+    } catch {
+      return; // storage bloqueado: ni se lee ni se marca
+    }
+    const markMigrated = (wallId: string | null) =>
+      window.localStorage.setItem(CARDS_MIGRATED_KEY, JSON.stringify({ wallId, at: new Date().toISOString() }));
+
+    const cities = parseStoredCities(cards);
+    if (cities.length === 0) {
+      markMigrated(null);
+      return;
+    }
+    void (async () => {
+      try {
+        const live = await seismicAPI.getLiveChannels();
+        const plan = planCardsMigration(cities, new Map(live.map((c) => [c.city_id, c.channel])));
+        if (plan.migrated.length === 0) {
+          markMigrated(null);
+          setMigration({ status: 'nothing', skipped: plan.skipped });
+          return;
+        }
+        let createdWall: Wall | null = null;
+        for (let attempt = 1; attempt <= MIGRATION_MAX_ATTEMPTS && !createdWall; attempt++) {
+          try {
+            createdWall = await createWall({ name: migrationWallName(t('migrationWallName'), attempt), layout: plan.layout });
+            // null = la sesión venció en el medio: sin marca, se reintenta en el próximo ingreso.
+            if (!createdWall) throw new Error('no session');
+          } catch (err) {
+            if (!(err instanceof ApiStatusError && err.status === 409)) throw err;
+          }
+        }
+        if (!createdWall) throw new Error('name taken');
+        markMigrated(createdWall.id);
+        const newWall = createdWall;
+        await mutateWalls((current) => [...(current ?? []), newWall], { revalidate: false });
+        selectWall(newWall.id);
+        setMigration({ status: 'done', wallName: newWall.name, migrated: plan.migrated.length, skipped: plan.skipped });
+      } catch {
+        setMigration({ status: 'error' });
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- corre una vez cuando la sesión se confirma
+  }, [walls]);
 
   const wall =
     stored === undefined
@@ -93,6 +164,7 @@ export function WallView() {
         globalName={globalWall?.name ?? 'Global'}
         onSelect={selectWall}
       />
+      {migration && <CardsMigrationNotice outcome={migration} onDismiss={() => setMigration(null)} />}
       {narrow && labels.length > 1 && (
         <ColumnChips labels={labels} active={column} onSelect={setActiveColumn} />
       )}

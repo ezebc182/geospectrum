@@ -67,13 +67,13 @@ Las tareas 1.3 (implementación) y 7.1 (cableado del import) materializan esto.
 
 ## F4: Migración Tarjetas → "Mis estaciones" (frontend)
 
-- [ ] 4.1 Crear `dashboard/lib/cards-migration.ts` (puro): `planCardsMigration(cities, liveByCity)` → `{layout, migrated, skipped[{city, reason: 'noLiveChannel'|'customPlace'|'duplicateChannel'}]}`; label ≤ 40, columnas de ≤ 20 tiras, ≤ 8 columnas / ≤ 120. Test `dashboard/lib/cards-migration.test.ts`: lugar libre, ciudad sin vivo, duplicado, label > 40, > 120.
-- [ ] 4.2 Flujo en `WallView.tsx` (efecto único, solo con sesión): marca `spectrograms.cardsMigrated.v1`; sin tarjetas con canal → marca + aviso, sin POST; `createWall` con 409 → `(2)`, `(3)`… hasta 5; 422/error → aviso SIN marca; marca solo tras 201; selecciona el muro nuevo. `spectrograms.selectedCities.v1` nunca se escribe.
-- [ ] 4.3 Crear `dashboard/components/CardsMigrationNotice.tsx` (lista lo no migrado con motivo, descartable; texto, no HTML). Test con el escenario 3 con canal + 1 sin canal + 1 lugar libre.
-- [ ] 4.4 Test del flujo en `WallView.test.tsx`: dos montajes = un solo POST; 409 → sufijo sin pisar; POST fallido → sin marca y reintenta en el siguiente montaje; `selectedCities.v1` byte a byte igual al final.
-- [ ] 4.5 `page.tsx`: quitar la pestaña `cards` (`?tab=cards` → `?tab=wall`) y el estado de tarjetas; borrar `dashboard/components/SortableSpectrogramCard.tsx` y su test. Actualizar `wall-tab.test.tsx` y baseline de `e2e/mobile`.
-- [ ] 4.6 Textos en `es.json`/`en.json` con paridad.
-- [ ] 4.7 Verificación por mutación: escribir la marca ANTES del 201; borrar `selectedCities.v1` tras migrar; no reportar `customPlace`. Luego `vitest run` y `tsc --noEmit` verdes.
+- [x] 4.1 Crear `dashboard/lib/cards-migration.ts` (puro): `planCardsMigration(cities, liveByCity)` → `{layout, migrated, skipped[{city, reason: 'noLiveChannel'|'customPlace'|'duplicateChannel'}]}`; label ≤ 40, columnas de ≤ 20 tiras, ≤ 8 columnas / ≤ 120. Test `dashboard/lib/cards-migration.test.ts`: lugar libre, ciudad sin vivo, duplicado, label > 40, > 120.
+- [x] 4.2 Flujo en `WallView.tsx` (efecto único, solo con sesión): marca `spectrograms.cardsMigrated.v1`; sin tarjetas con canal → marca + aviso, sin POST; `createWall` con 409 → `(2)`, `(3)`… hasta 5; 422/error → aviso SIN marca; marca solo tras 201; selecciona el muro nuevo. `spectrograms.selectedCities.v1` nunca se escribe.
+- [x] 4.3 Crear `dashboard/components/CardsMigrationNotice.tsx` (lista lo no migrado con motivo, descartable; texto, no HTML). Test con el escenario 3 con canal + 1 sin canal + 1 lugar libre.
+- [x] 4.4 Test del flujo en `WallView.test.tsx`: dos montajes = un solo POST; 409 → sufijo sin pisar; POST fallido → sin marca y reintenta en el siguiente montaje; `selectedCities.v1` byte a byte igual al final.
+- [x] 4.5 `page.tsx`: quitar la pestaña `cards` (`?tab=cards` → `?tab=wall`) y el estado de tarjetas; borrar `dashboard/components/SortableSpectrogramCard.tsx` y su test. Actualizar `wall-tab.test.tsx` y baseline de `e2e/mobile`. (Nota: el baseline de `e2e/mobile` es una medición contra prod; se regenera DESPUÉS del deploy de F3+F4, no desde la rama.)
+- [x] 4.6 Textos en `es.json`/`en.json` con paridad.
+- [x] 4.7 Verificación por mutación: escribir la marca ANTES del 201; borrar `selectedCities.v1` tras migrar; no reportar `customPlace`. Luego `vitest run` y `tsc --noEmit` verdes.
 - [ ] 4.8 **QA visual del usuario** — en SU navegador con tarjetas reales guardadas, `https://geospectrum.org/spectrograms`: (a) aparece el muro "Mis estaciones" con un grupo por ciudad con canal vivo; (b) el aviso lista las ciudades sin canal y los lugares libres; (c) recargar no crea un segundo muro ni repite el aviso; (d) `https://geospectrum.org/spectrograms?tab=cards` termina en `?tab=wall`; (e) en DevTools → Application → Local Storage, `spectrograms.selectedCities.v1` sigue igual.
 
 ## F5: Editor mobile-first (frontend)
