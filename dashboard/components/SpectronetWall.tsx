@@ -2,7 +2,6 @@
 
 import type { WallResponse } from '@/lib/types';
 import { formatWallMetricsLine, type StationMetrics } from '@/lib/station-metrics';
-import { useLazyStrips } from '@/hooks/use-lazy-strips';
 import { SpectronetStrip } from './SpectronetStrip';
 
 interface SpectronetWallProps {
@@ -13,8 +12,6 @@ interface SpectronetWallProps {
   metrics?: Record<string, StationMetrics>;
   /** Inyectable para tests; en la app es el instante del render. */
   nowMs?: number;
-  /** Tope de tiras vivas simultáneas (móvil); sin valor = solo perezoso, sin tope. */
-  maxLiveStrips?: number;
 }
 
 /** Muro estilo SPECTRONET: columnas verticales, grupos por región, tiras sin gap. */
@@ -24,15 +21,10 @@ export function SpectronetWall({
   stripHeight,
   metrics,
   nowMs,
-  maxLiveStrips,
 }: SpectronetWallProps) {
   // El flag lo persiste el armador (W2) y acá por fin hace algo.
   const showMetrics = wall.layout.showMetrics;
   const now = nowMs ?? Date.now();
-  const order = wall.layout.columns.flatMap((col) =>
-    col.groups.flatMap((g) => g.channels.map((ch) => ch.channel))
-  );
-  const { live, register } = useLazyStrips(order, maxLiveStrips);
 
   return (
     // Mobile: columnas apiladas con scroll vertical; cinco columnas de 336 px no entran en 360.
@@ -48,20 +40,18 @@ export function SpectronetWall({
                 {group.channels.map((ch) => {
                   const channelMetrics = metrics?.[ch.channel];
                   return (
-                    <div key={ch.channel} ref={register(ch.channel)}>
-                      <SpectronetStrip
-                        channel={ch.channel}
-                        label={ch.label}
-                        width={stripWidth}
-                        height={stripHeight}
-                        live={live.has(ch.channel)}
-                        metricsLine={
-                          showMetrics && channelMetrics
-                            ? formatWallMetricsLine(channelMetrics, now)
-                            : null
-                        }
-                      />
-                    </div>
+                    <SpectronetStrip
+                      key={ch.channel}
+                      channel={ch.channel}
+                      label={ch.label}
+                      width={stripWidth}
+                      height={stripHeight}
+                      metricsLine={
+                        showMetrics && channelMetrics
+                          ? formatWallMetricsLine(channelMetrics, now)
+                          : null
+                      }
+                    />
                   );
                 })}
               </div>

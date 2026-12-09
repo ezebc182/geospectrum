@@ -9,8 +9,6 @@ interface SpectronetStripProps {
   height: number;
   /** Banda compacta ya formateada (PR-W3); null/undefined = no mostrarla. */
   metricsLine?: string | null;
-  /** Montaje perezoso (F2): false = placeholder, sin WS ni fetch de historial. */
-  live?: boolean;
 }
 
 export const SPECTRONET_LABEL_WIDTH = 96;
@@ -22,7 +20,6 @@ export function SpectronetStrip({
   width,
   height,
   metricsLine,
-  live = true,
 }: SpectronetStripProps) {
   return (
     <div className="flex min-w-0 items-stretch" style={{ height }}>
@@ -33,11 +30,7 @@ export function SpectronetStrip({
         {label.toUpperCase()}
       </div>
       <div className="relative min-w-0 flex-1">
-        {live ? (
-          <LiveSpectrogramCanvas channel={channel} label={label} width={width} height={height} variant="bare" />
-        ) : (
-          <div data-testid="strip-placeholder" className="h-full bg-gray-950" style={{ width }} aria-hidden="true" />
-        )}
+        <LiveSpectrogramCanvas channel={channel} label={label} width={width} height={height} variant="bare" />
         {metricsLine ? (
           /* Overlay absoluto a propósito: el muro de la cartelera está
              dimensionado para entrar sin scroll con ~74 tiras — si la banda
