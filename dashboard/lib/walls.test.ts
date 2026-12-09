@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiStatusError } from './auth';
-import { copyWallTemplate, createWall, deleteWall, getWallTemplates, listWalls, updateWall } from './walls';
+import { copyWallTemplate, createWall, deleteWall, getWallTemplates, importWall, listWalls, updateWall } from './walls';
 
 const LAYOUT = { columns: [{ groups: [] }], showMetrics: false };
 
@@ -96,5 +96,27 @@ describe('plantillas', () => {
     expect(await copyWallTemplate('global')).toBeNull();
     mockFetch(404, { detail: 'Template x not found' });
     await expect(copyWallTemplate('x')).rejects.toBeInstanceOf(ApiStatusError);
+  });
+
+  it('importWall: dryRun va con ?dry_run=true y manda el archivo tal cual', async () => {
+    const file = { format: 'geospectrum.wall', version: 1, name: 'Andes', layout: LAYOUT } as const;
+    const spy = mockFetch(200, { name: 'Andes', layout: LAYOUT, rejected: [] });
+    expect((await importWall(file, { dryRun: true }))?.rejected).toEqual([]);
+    const [url, init] = spy.mock.calls[0] as [string, RequestInit];
+    expect(url).toMatch(/\/walls\/import\?dry_run=true$/);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual(file);
+
+    const spyCreate = mockFetch(201, { id: 'w9', name: 'Andes', layout: LAYOUT, rejected: [] });
+    expect((await importWall(file, { dryRun: false }))?.id).toBe('w9');
+    expect(spyCreate.mock.calls[0][0]).toMatch(/\/walls\/import$/);
+  });
+
+  it('importWall sin sesión devuelve null; 422 lanza con el detail', async () => {
+    const file = { format: 'geospectrum.wall', version: 1, name: 'A', layout: LAYOUT } as const;
+    mockFetch(401);
+    expect(await importWall(file, { dryRun: true })).toBeNull();
+    mockFetch(422, { detail: 'archivo inválido en version' });
+    await expect(importWall(file, { dryRun: true })).rejects.toThrow('archivo inválido en version');
   });
 });

@@ -486,7 +486,34 @@
         "templatesSection": "Plantillas",
         "useTemplate": "Usar plantilla",
         "templateReadOnly": "Es una plantilla del sistema: no se edita. Use una copia propia para modificarla.",
-        "useTemplateError": "No se pudo crear el muro desde la plantilla."
+        "useTemplateError": "No se pudo crear el muro desde la plantilla.",
+        "export": "Exportar",
+        "import": "Importar",
+        "importDialog": {
+          "title": "Importar muro",
+          "description": "Elija un archivo .json exportado desde GeoSpectrum. Siempre se crea un muro nuevo: no se reemplaza ninguno.",
+          "fileLabel": "Archivo del muro",
+          "loading": "Revisando el archivo…",
+          "previewName": "Nombre:",
+          "rejectedTitle": "{count, plural, one {# canal no se importará} other {# canales no se importarán}}",
+          "noneRejected": "Todos los canales se importarán.",
+          "reasons": {
+            "notAllowed": "fuera del catálogo",
+            "duplicate": "duplicado"
+          },
+          "cancel": "Cancelar",
+          "confirm": "Crear muro",
+          "errors": {
+            "tooLarge": "El archivo supera 64 KB.",
+            "notJson": "El archivo no es un JSON válido.",
+            "badFormat": "No es un archivo de muro de GeoSpectrum.",
+            "badVersion": "La versión del archivo no es compatible.",
+            "badShape": "El archivo está incompleto o tiene un formato inesperado.",
+            "needSession": "Inicie sesión para importar muros.",
+            "rejectedByServer": "El servidor rechazó el archivo: {detail}",
+            "failed": "No se pudo importar el muro. Intente de nuevo."
+          }
+        }
       }
     }
   },

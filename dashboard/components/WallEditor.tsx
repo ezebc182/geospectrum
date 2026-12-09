@@ -12,6 +12,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useToast } from '@/components/ui/toast';
 import useSWR, { useSWRConfig } from 'swr';
 import { seismicAPI } from '@/lib/api';
@@ -21,7 +22,10 @@ import { useMediaQuery } from '@/hooks/use-mobile';
 import { useWallAutosave } from '@/hooks/use-wall-autosave';
 import type { Wall, WallLayout } from '@/lib/types';
 import { createEmptyLayout, stripGroupKeys, withGroupKeys } from '@/lib/wall-editor';
+import { serializeWall } from '@/lib/wall-file';
+import { WALL_PARAM } from '@/lib/wall-selection';
 import { copyWallTemplate, createWall, deleteWall, getWallTemplates, listWalls, updateWall } from '@/lib/walls';
+import { ImportDialog } from './ImportDialog';
 import { WallActions } from './WallActions';
 import { WallBuilder, type CatalogItem } from './WallBuilder';
 
@@ -78,6 +82,19 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
   const noSession = walls === null;
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  /** Abre un muro recién creado y lo fija en `?wall=`: recargar abre la copia
+   * propia, no la plantilla de solo lectura (mismo patrón que WallView). */
+  const openCreatedWall = (id: string) => {
+    setSelectedId(id);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set(WALL_PARAM, id);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
 
   // El label es lo que ve el usuario Y lo que se persiste en el muro, por eso
   // incluye la estación: dos tiras de Santiago que dijeran solo "Santiago"
@@ -247,12 +264,28 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
       }
       await mutate((list) => [...(list ?? []), created], { revalidate: false });
       void globalMutate('broadcast-user-walls');
-      setSelectedId(created.id);
+      openCreatedWall(created.id);
     } catch {
       setOutcome('useTemplateError');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleImported = async (created: Wall) => {
+    await mutate((list) => [...(list ?? []), created], { revalidate: false });
+    void globalMutate('broadcast-user-walls');
+    openCreatedWall(created.id);
+  };
+
+  const handleExport = () => {
+    const blob = new Blob([serializeWall({ name, layout })], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${name.trim() || 'muro'}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -279,7 +312,11 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
         onRename={() => nameInputRef.current?.focus()}
         onDuplicate={handleDuplicate}
         onDelete={handleDelete}
+        canExport={selectedId !== 'new' && loadedId === selectedId}
+        onExport={handleExport}
+        onImport={() => setImportOpen(true)}
       />
+      <ImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={handleImported} />
 
       {noSession && <p className="text-sm text-amber-500">{t('needSession')}</p>}
 

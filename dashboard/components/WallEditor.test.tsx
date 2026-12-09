@@ -14,7 +14,9 @@ const LAYOUT = {
   showMetrics: false,
 };
 
-const { wallsMock, apiMock, media } = vi.hoisted(() => ({
+const { wallsMock, apiMock, media, routerMock } = vi.hoisted(() => ({
+  // Misma referencia SIEMPRE: un router nuevo por render cuelga los efectos
+  routerMock: { replace: vi.fn() },
   // ≥ 1024 px por defecto (la preview solo existe en escritorio).
   media: { desktop: true },
   wallsMock: {
@@ -33,6 +35,25 @@ const { wallsMock, apiMock, media } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/walls', () => wallsMock);
+vi.mock('next/navigation', () => ({
+  useRouter: () => routerMock,
+  usePathname: () => '/spectrograms',
+  useSearchParams: () => new URLSearchParams('tab=editor&wall=region-sudamerica'),
+}));
+// El diálogo tiene su propio test; acá alcanza con abrirlo e importar.
+vi.mock('./ImportDialog', () => ({
+  ImportDialog: ({ open, onImported }: { open: boolean; onImported: (w: unknown) => void }) =>
+    open ? (
+      <button
+        type="button"
+        onClick={() =>
+          onImported({ id: 'w-imp', name: 'Importado', layout: LAYOUT, created_at: '', updated_at: '' })
+        }
+      >
+        confirmar-import
+      </button>
+    ) : null,
+}));
 vi.mock('@/lib/api', () => ({ seismicAPI: apiMock }));
 // WallBuilder usa useIsMobile (hoja vs. dropdown) y jsdom no trae matchMedia: escritorio.
 // useMediaQuery decide la preview (≥ 1024 px); cada test puede bajar a móvil.
@@ -550,6 +571,19 @@ describe('WallEditor', () => {
       expect(screen.getByPlaceholderText(/Buscar/)).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Mega Wall — Sudamérica', pressed: true })).toBeTruthy();
       expect(screen.getAllByRole('button', { name: 'Eliminar muro' }).length).toBeGreaterThan(0);
+      // Recargar abre la copia propia, no la plantilla: la URL pasa a ?wall=<id nuevo>
+      expect(routerMock.replace).toHaveBeenCalledWith('/spectrograms?tab=editor&wall=w9', { scroll: false });
+    });
+
+    it('importar un muro lo agrega, lo abre y fija ?wall=<id nuevo>', async () => {
+      arrange([]);
+      renderManager();
+      await waitFor(() => expect(screen.getAllByRole('button', { name: 'Importar' }).length).toBeGreaterThan(0));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Importar' })[0]);
+      fireEvent.click(screen.getByRole('button', { name: 'confirmar-import' }));
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Importado', pressed: true })).toBeTruthy());
+      expect(routerMock.replace).toHaveBeenCalledWith('/spectrograms?tab=editor&wall=w-imp', { scroll: false });
     });
 
     it('"Usar plantilla" sin sesión (null) avisa y no cambia de muro', async () => {

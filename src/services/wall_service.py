@@ -357,14 +357,17 @@ class WallService:
         if template is None:
             raise WallNotFoundError(f"Template {template_id} not found")
         layout, rejected = validate_wall_layout(template["layout"], mode="sanitize")
-        # Nombre tomado → sufijo " (2)", " (3)"…; el tope evita un bucle sin fin
+        return await self.create_with_free_name(user_id, template["name"], layout), rejected
+
+    async def create_with_free_name(self, user_id: UUID, name: str, layout: dict) -> WallPublic:
+        """Crea SIEMPRE un muro nuevo: nombre tomado → sufijo " (2)", " (3)"…; nunca sobrescribe."""
+        # El tope evita un bucle sin fin
         for n in range(1, _MAX_NAME_SUFFIX + 1):
-            name = template["name"] if n == 1 else f"{template['name']} ({n})"
             try:
-                return await self.create(user_id, name, layout), rejected
+                return await self.create(user_id, name if n == 1 else f"{name} ({n})", layout)
             except WallNameConflictError:
                 continue
-        raise WallNameConflictError(f"Wall '{template['name']}' already exists")
+        raise WallNameConflictError(f"Wall '{name}' already exists")
 
     async def update(self, wall_id: UUID, user_id: UUID, name: str, layout: dict) -> WallPublic:
         layout, _ = validate_wall_layout(layout, mode="strict")

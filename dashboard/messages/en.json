@@ -486,7 +486,34 @@
         "templatesSection": "Templates",
         "useTemplate": "Use template",
         "templateReadOnly": "This is a system template: it cannot be edited. Use your own copy to change it.",
-        "useTemplateError": "Could not create a wall from the template."
+        "useTemplateError": "Could not create a wall from the template.",
+        "export": "Export",
+        "import": "Import",
+        "importDialog": {
+          "title": "Import wall",
+          "description": "Choose a .json file exported from GeoSpectrum. A new wall is always created: none is replaced.",
+          "fileLabel": "Wall file",
+          "loading": "Checking the file…",
+          "previewName": "Name:",
+          "rejectedTitle": "{count, plural, one {# channel will not be imported} other {# channels will not be imported}}",
+          "noneRejected": "All channels will be imported.",
+          "reasons": {
+            "notAllowed": "not in the catalog",
+            "duplicate": "duplicate"
+          },
+          "cancel": "Cancel",
+          "confirm": "Create wall",
+          "errors": {
+            "tooLarge": "The file is larger than 64 KB.",
+            "notJson": "The file is not valid JSON.",
+            "badFormat": "This is not a GeoSpectrum wall file.",
+            "badVersion": "The file version is not supported.",
+            "badShape": "The file is incomplete or has an unexpected format.",
+            "needSession": "Sign in to import walls.",
+            "rejectedByServer": "The server rejected the file: {detail}",
+            "failed": "Could not import the wall. Please try again."
+          }
+        }
       }
     }
   },

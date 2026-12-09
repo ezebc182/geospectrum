@@ -7,11 +7,20 @@ muro ajeno es idéntico al de uno inexistente a propósito.
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import ValidationError
 
 from src.api.deps import get_current_user
 from src.models.user import CurrentUser
-from src.models.wall import WallCreate, WallPublic, WallPublicWithReport, WallUpdate
+from src.models.wall import (
+    MAX_WALL_IMPORT_BYTES,
+    WallCreate,
+    WallImport,
+    WallImportPreview,
+    WallPublic,
+    WallPublicWithReport,
+    WallUpdate,
+)
 from src.services.wall_service import (
     InvalidWallLayoutError,
     WallNameConflictError,
@@ -19,6 +28,7 @@ from src.services.wall_service import (
     WallService,
     build_global_wall,
     build_wall_templates,
+    validate_wall_layout,
 )
 
 router = APIRouter(prefix="/walls", tags=["walls"])
@@ -61,6 +71,56 @@ async def use_wall_template(
         wall, rejected = await wall_service.use_template(current_user.id, template_id)
     except WallNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except WallNameConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return WallPublicWithReport(**wall.model_dump(), rejected=rejected)
+
+
+async def _read_bounded_body(request: Request) -> bytes:
+    """Lee el body con tope: 413 por Content-Length o al pasarse, sin leerlo entero antes."""
+    declared = request.headers.get("content-length")
+    if declared is not None and (not declared.isdigit() or int(declared) > MAX_WALL_IMPORT_BYTES):
+        raise HTTPException(status_code=413, detail="El archivo supera 64 KB")
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > MAX_WALL_IMPORT_BYTES:
+            raise HTTPException(status_code=413, detail="El archivo supera 64 KB")
+    return bytes(body)
+
+
+@router.post("/import", status_code=201)
+async def import_wall(
+    request: Request,
+    response: Response,
+    dry_run: bool = False,
+    current_user: CurrentUser = Depends(get_current_user),
+    wall_service: WallService = Depends(_get_wall_service),
+) -> WallPublicWithReport | WallImportPreview:
+    """Importa un archivo de muro: siempre crea uno NUEVO; `dry_run` solo previsualiza.
+
+    El body se lee a mano (no como parámetro pydantic) para poder acotarlo ANTES
+    de parsear. Canales fuera de catálogo o duplicados se quitan y se reportan.
+    """
+    body = await _read_bounded_body(request)
+    try:
+        payload = WallImport.model_validate_json(body)
+    except ValidationError as exc:
+        # Sin el valor recibido: el detail no refleja input
+        err = exc.errors(include_input=False, include_url=False)[0]
+        where = ".".join(str(part) for part in err["loc"]) or "body"
+        raise HTTPException(
+            status_code=422, detail=f"archivo inválido en {where}: {err['msg']}"
+        ) from exc
+    try:
+        layout, rejected = validate_wall_layout(payload.layout, mode="sanitize")
+    except InvalidWallLayoutError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if dry_run:
+        response.status_code = 200
+        return WallImportPreview(name=payload.name, layout=layout, rejected=rejected)
+    try:
+        wall = await wall_service.create_with_free_name(current_user.id, payload.name, layout)
     except WallNameConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return WallPublicWithReport(**wall.model_dump(), rejected=rejected)

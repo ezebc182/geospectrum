@@ -9,15 +9,35 @@ const handlers = {
   onRename: vi.fn(),
   onDuplicate: vi.fn(),
   onDelete: vi.fn(),
+  onExport: vi.fn(),
+  onImport: vi.fn(),
 };
 
-function renderActions(canEdit = true) {
+function renderActions(canEdit = true, canExport = true) {
   render(
     <NextIntlClientProvider locale="es-AR" messages={es}>
-      <WallActions canEdit={canEdit} wallName="Andes" {...handlers} />
+      <WallActions canEdit={canEdit} canExport={canExport} wallName="Andes" {...handlers} />
     </NextIntlClientProvider>
   );
 }
+
+describe('Exportar / Importar (F7)', () => {
+  afterEach(cleanup);
+
+  it('la hoja móvil ofrece Exportar e Importar y llaman a su handler', () => {
+    renderActions();
+    fireEvent.click(sheetAction('Exportar'));
+    expect(handlers.onExport).toHaveBeenCalledTimes(1);
+    fireEvent.click(sheetAction('Importar'));
+    expect(handlers.onImport).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin muro elegido no hay Exportar, pero sí Importar', () => {
+    renderActions(false, false);
+    expect(screen.queryByRole('button', { name: 'Exportar' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Importar' })).toBeTruthy();
+  });
+});
 
 afterEach(() => {
   cleanup();

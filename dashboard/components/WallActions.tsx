@@ -31,12 +31,26 @@ interface WallActionsProps {
   onRename: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** Hay un muro elegido (propio o plantilla): habilita Exportar. */
+  canExport: boolean;
+  onExport: () => void;
+  onImport: () => void;
 }
 
 const BAR_BUTTON = 'inline-flex min-h-11 items-center rounded-md border px-3 text-sm';
 const SHEET_BUTTON = 'flex min-h-12 w-full items-center rounded-md px-3 text-left text-base hover:bg-muted';
 
-export function WallActions({ canEdit, wallName, onNew, onRename, onDuplicate, onDelete }: WallActionsProps) {
+export function WallActions({
+  canEdit,
+  wallName,
+  onNew,
+  onRename,
+  onDuplicate,
+  onDelete,
+  canExport,
+  onExport,
+  onImport,
+}: WallActionsProps) {
   const t = useTranslations('charts.spectrogramsPage.wall');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -45,6 +59,8 @@ export function WallActions({ canEdit, wallName, onNew, onRename, onDuplicate, o
     { key: 'new', label: t('newWall'), onSelect: onNew },
     ...(canEdit ? [{ key: 'rename', label: t('rename'), onSelect: onRename }] : []),
     { key: 'duplicate', label: t('duplicate'), onSelect: onDuplicate },
+    ...(canExport ? [{ key: 'export', label: t('export'), onSelect: onExport }] : []),
+    { key: 'import', label: t('import'), onSelect: onImport },
     ...(canEdit ? [{ key: 'delete', label: t('delete'), onSelect: () => setConfirmOpen(true), destructive: true }] : []),
   ];
 
