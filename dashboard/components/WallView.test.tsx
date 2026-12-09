@@ -13,6 +13,7 @@ import { ApiStatusError } from '@/lib/auth';
 import { CARDS_MIGRATED_KEY, CARDS_STORAGE_KEY } from '@/lib/cards-migration';
 import { MOBILE_MAX_LIVE_STRIPS } from '@/lib/live-strip-scheduler';
 import { SPECTROGRAMS_WALL_STORAGE_KEY, WALL_STORAGE_KEY } from '@/lib/wall-selection';
+import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
 import { WallView } from './WallView';
 
 const { searchParamsMock, routerMock, wallsMock, apiMock } = vi.hoisted(() => ({
@@ -288,6 +289,24 @@ describe('WallView — migración de tarjetas', () => {
     await waitFor(() => expect(marker()).not.toBeNull());
     expect(wallsMock.createWall).not.toHaveBeenCalled();
     expect(window.localStorage.getItem(CARDS_STORAGE_KEY)).toBe('{roto');
+  });
+
+  it('las 12 ciudades por defecto (no elegidas por el usuario) → no crea muro y marca', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(HIGH_RISK_SEISMIC_CITIES.slice(0, 12)));
+    renderView();
+    await waitFor(() => expect(marker()).not.toBeNull());
+    expect(apiMock.getLiveChannels).not.toHaveBeenCalled();
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+  });
+
+  it('backend sin canales vivos → no crea muro NI marca (reintenta cuando vuelvan los datos)', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(HIGH_RISK_SEISMIC_CITIES.slice(0, 3)));
+    apiMock.getLiveChannels.mockResolvedValue([]);
+    renderView();
+    await waitFor(() => expect(apiMock.getLiveChannels).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(wallsMock.createWall).not.toHaveBeenCalled();
+    expect(marker()).toBeNull();
   });
 
   it('sin sesión no migra ni marca', async () => {

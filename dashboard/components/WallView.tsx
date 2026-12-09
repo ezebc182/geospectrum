@@ -21,6 +21,7 @@ import {
   CARDS_STORAGE_KEY,
   MIGRATION_MAX_ATTEMPTS,
   migrationWallName,
+  isDefaultSelection,
   parseStoredCities,
   planCardsMigration,
 } from '@/lib/cards-migration';
@@ -88,13 +89,15 @@ export function WallView() {
       window.localStorage.setItem(CARDS_MIGRATED_KEY, JSON.stringify({ wallId, at: new Date().toISOString() }));
 
     const cities = parseStoredCities(cards);
-    if (cities.length === 0) {
+    if (cities.length === 0 || isDefaultSelection(cities)) {
       markMigrated(null);
       return;
     }
     void (async () => {
       try {
         const live = await seismicAPI.getLiveChannels();
+        // Backend sin canales vivos (ingestor caído): sin marca, se reintenta en el próximo ingreso.
+        if (live.length === 0) return;
         const plan = planCardsMigration(cities, new Map(live.map((c) => [c.city_id, c.channel])));
         if (plan.migrated.length === 0) {
           markMigrated(null);

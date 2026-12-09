@@ -4,7 +4,7 @@
  * La clave de tarjetas se LEE y nunca se escribe ni se borra (rollback de F3+F4).
  */
 
-import type { SeismicCity } from './seismic-cities';
+import { HIGH_RISK_SEISMIC_CITIES, type SeismicCity } from './seismic-cities';
 import type { WallColumn, WallLayout } from './types';
 import { MAX_WALL_CHANNELS, MAX_WALL_COLUMNS, MAX_WALL_TEXT_LEN } from './wall-editor';
 
@@ -37,6 +37,12 @@ export function parseStoredCities(raw: string | null): SeismicCity[] {
   } catch {
     return [];
   }
+}
+
+/** La página vieja guardaba las 12 ciudades por defecto en cada visita: eso no es una elección del usuario. */
+export function isDefaultSelection(cities: SeismicCity[]): boolean {
+  const defaults = HIGH_RISK_SEISMIC_CITIES.slice(0, 12);
+  return cities.length === defaults.length && cities.every((c, i) => c.id === defaults[i].id);
 }
 
 export function planCardsMigration(cities: SeismicCity[], liveByCity: Map<string, string>): CardsMigrationPlan {
