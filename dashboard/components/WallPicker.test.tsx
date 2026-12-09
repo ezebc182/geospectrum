@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import es from '@/messages/es.json';
-import type { Wall } from '@/lib/types';
+import type { Wall, WallResponse } from '@/lib/types';
 import { WallPicker } from './WallPicker';
 
 const LAYOUT = { columns: [{ groups: [] }], showMetrics: false };
@@ -26,10 +26,22 @@ function stubViewport(width: number) {
   );
 }
 
-function renderPicker(walls: Wall[] | null = WALLS, onSelect = vi.fn()) {
+const TEMPLATES: WallResponse[] = [
+  { id: 'global', name: 'Global', layout: LAYOUT },
+  { id: 'region-sudamerica', name: 'Mega Wall — Sudamérica', layout: LAYOUT },
+];
+
+function renderPicker(walls: Wall[] | null = WALLS, onSelect = vi.fn(), templates?: WallResponse[]) {
   render(
     <NextIntlClientProvider locale="es-AR" messages={es}>
-      <WallPicker walls={walls} selectedId="global" selectedName="Global" globalName="Global" onSelect={onSelect} />
+      <WallPicker
+        walls={walls}
+        templates={templates}
+        selectedId="global"
+        selectedName="Global"
+        globalName="Global"
+        onSelect={onSelect}
+      />
     </NextIntlClientProvider>
   );
   return onSelect;
@@ -82,5 +94,30 @@ describe('WallPicker', () => {
     const menu = await screen.findByRole('menu');
     expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Global']);
     expect(within(menu).queryByText('Mis muros')).toBeNull();
+  });
+
+  it('sección Plantillas separada (sin repetir Global) y elegir emite el id de plantilla', async () => {
+    const onSelect = renderPicker(WALLS, vi.fn(), TEMPLATES);
+    openPicker();
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('Plantillas')).toBeInTheDocument();
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      'Global',
+      'Mega Wall — Sudamérica',
+      'Andes',
+      'Japón',
+    ]);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Mega Wall — Sudamérica' }));
+    expect(onSelect).toHaveBeenCalledWith('region-sudamerica');
+  });
+
+  it('sin sesión las plantillas siguen disponibles', async () => {
+    renderPicker(null, vi.fn(), TEMPLATES);
+    openPicker();
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+      'Global',
+      'Mega Wall — Sudamérica',
+    ]);
   });
 });

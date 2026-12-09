@@ -43,6 +43,13 @@ describe('resolveWall', () => {
   it('global explícito devuelve el Global', () => {
     expect(resolveWall(GLOBAL_WALL_ID, [MINE], GLOBAL)).toBe(GLOBAL);
   });
+  it('resuelve una plantilla como tercer origen, también sin sesión', () => {
+    const SUD: WallResponse = { ...GLOBAL, id: 'region-sudamerica', name: 'Sudamérica' };
+    expect(resolveWall('region-sudamerica', [MINE], GLOBAL, [GLOBAL, SUD])).toBe(SUD);
+    expect(resolveWall('region-sudamerica', null, GLOBAL, [GLOBAL, SUD])).toBe(SUD);
+    // Plantillas todavía sin cargar: cae al Global como cualquier id desconocido
+    expect(resolveWall('region-sudamerica', [MINE], GLOBAL, undefined)).toBe(GLOBAL);
+  });
 });
 
 describe('claves de persistencia', () => {

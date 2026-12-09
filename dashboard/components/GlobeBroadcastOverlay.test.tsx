@@ -9,12 +9,13 @@ import { globePointId } from '@/lib/globe-data';
 import { AREA_CHANGED_EVENT } from '@/lib/area-events';
 import { GlobeBroadcastOverlay, fitGlobeAltitude, type GlobeBroadcastOverlayProps } from './GlobeBroadcastOverlay';
 
-const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getActiveAreaMock } =
+const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getWallTemplatesMock, getActiveAreaMock } =
   vi.hoisted(() => ({
     searchEventsMock: vi.fn(),
     getLiveChannelsMock: vi.fn(),
     getGlobalWallMock: vi.fn(),
     listWallsMock: vi.fn(),
+    getWallTemplatesMock: vi.fn(),
     getActiveAreaMock: vi.fn(),
   }));
 vi.mock('@/lib/api', () => ({
@@ -26,6 +27,7 @@ vi.mock('@/lib/api', () => ({
 }));
 vi.mock('@/lib/walls', () => ({
   listWalls: listWallsMock,
+  getWallTemplates: getWallTemplatesMock,
 }));
 vi.mock('@/lib/areas', () => ({
   getActiveArea: getActiveAreaMock,
@@ -88,6 +90,9 @@ function renderOverlay(props?: Partial<GlobeBroadcastOverlayProps>) {
   }
   if (listWallsMock.getMockImplementation() === undefined) {
     listWallsMock.mockResolvedValue([]);
+  }
+  if (getWallTemplatesMock.getMockImplementation() === undefined) {
+    getWallTemplatesMock.mockResolvedValue([]);
   }
   if (getActiveAreaMock.getMockImplementation() === undefined) {
     getActiveAreaMock.mockResolvedValue(null);
@@ -518,6 +523,30 @@ describe('selector de muro', () => {
     const select = await screen.findByRole('combobox', { name: 'Muro' });
     fireEvent.change(select, { target: { value: 'w1' } });
     await waitFor(() => expect(localStorage.getItem('globe.broadcast.wall.v1')).toBe('w1'));
+  });
+
+  it('el selector lista Global, las plantillas y los muros propios, separados (F6)', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    listWallsMock.mockResolvedValue([USER_WALL]);
+    getWallTemplatesMock.mockResolvedValue([
+      { id: 'global', name: 'Global', layout: { columns: [], showMetrics: false } },
+      { id: 'region-sudamerica', name: 'Mega Wall — Sudamérica', layout: USER_WALL.layout },
+    ]);
+    renderOverlay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar paneles' }));
+    const select = await screen.findByRole('combobox', { name: 'Muro' });
+    await waitFor(() => expect(within(select).getByRole('group', { name: 'Plantillas' })).toBeTruthy());
+    expect(within(within(select).getByRole('group', { name: 'Plantillas' })).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Mega Wall — Sudamérica',
+    ]);
+    expect(within(select).getByRole('group', { name: 'Mis muros' })).toHaveTextContent(USER_WALL.name);
+    // Una plantilla también se puede elegir y mostrar en la cartelera
+    fireEvent.change(select, { target: { value: 'region-sudamerica' } });
+    await waitFor(() => expect(localStorage.getItem('globe.broadcast.wall.v1')).toBe('region-sudamerica'));
+    // Resuelta (no cayó al Global): las tiras salen de la plantilla
+    expect(await screen.findByText('Las estaciones del panel salen del muro elegido.')).toBeTruthy();
+    getWallTemplatesMock.mockResolvedValue([]);
+    window.history.replaceState(null, '', '/');
   });
 
   // Feedback beta: elegía su muro y las tiras del globo no cambiaban.

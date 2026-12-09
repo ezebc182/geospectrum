@@ -488,13 +488,21 @@ esquema en el comentario de la migración.
 
 ## Open Questions
 
-- [ ] **Logs de Vercel**: la página `/spectrograms/shared/<token>` deja el token en
+- [x] **Logs de Vercel**: la página `/spectrograms/shared/<token>` deja el token en
   los logs de request de Vercel (la API sí se redacta). Alternativa: enlace
   `/spectrograms/shared#<token>` (el fragmento no viaja al servidor ni en
   `Referer`) y el cliente lo pasa al path de la API. Costo: el redirect a login
   debe preservar el fragmento (los navegadores lo conservan en redirecciones
   sin fragmento propio, pero hay que probarlo con el middleware). No bloquea:
   se decide al arrancar F8.
+  **Decisión del usuario (2026-12-09, tarea 8.1): FRAGMENTO.** La página del
+  enlace es `/spectrograms/shared#<token>`, no `/spectrograms/shared/<token>`;
+  la API sigue con el token en el path (`/walls/shared/{token}`). Consecuencia
+  obligatoria para F8: el redirect a login (middleware) y la vuelta post-login
+  MUST preservar el fragmento — el servidor nunca lo ve, así que el `next=`
+  que arma el middleware no lo incluye (el navegador lo arrastra a la URL de
+  `/login`, pero la vuelta a `next` lo pierde); el login (o la página) debe
+  reenganchar `location.hash` en el regreso, y 8.7/8.10 lo prueban de punta a punta.
 - [ ] **Tope en desktop**: hoy sin cap (solo lazy). Si la cartelera o un muro de
   120 en desktop satura el ingestor, se agrega un cap alto (p. ej. 80); se mide
   después de F2.

@@ -22,6 +22,8 @@ const { wallsMock, apiMock, media } = vi.hoisted(() => ({
     createWall: vi.fn(),
     updateWall: vi.fn(),
     deleteWall: vi.fn(),
+    getWallTemplates: vi.fn(),
+    copyWallTemplate: vi.fn(),
   },
   apiMock: {
     getGlobalWall: vi.fn(),
@@ -89,8 +91,14 @@ const CATALOG = [
   },
 ];
 
-function arrange(walls: unknown[] | null = [], catalog: unknown[] = CATALOG) {
+const TEMPLATES = [
+  { id: 'global', name: 'Global', layout: LAYOUT },
+  { id: 'region-sudamerica', name: 'Mega Wall — Sudamérica', layout: LAYOUT },
+];
+
+function arrange(walls: unknown[] | null = [], catalog: unknown[] = CATALOG, templates: unknown[] = TEMPLATES) {
   wallsMock.listWalls.mockResolvedValue(walls);
+  wallsMock.getWallTemplates.mockResolvedValue(templates);
   apiMock.getGlobalWall.mockResolvedValue({ id: 'global', name: 'Global', layout: LAYOUT });
   apiMock.getStationCatalog.mockResolvedValue(catalog);
 }
@@ -103,9 +111,9 @@ describe('WallEditor', () => {
     expect(screen.getByTestId('preview-wall').textContent).toBe('Andes');
   });
 
-  it('deep link con id ajeno o Global: cae a muro nuevo, nunca edita algo que no es suyo', async () => {
+  it('deep link con id ajeno o borrado: cae a muro nuevo, nunca edita algo que no es suyo', async () => {
     arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
-    renderManager('global');
+    renderManager('w-ajeno');
     await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue(''));
     expect(screen.queryByRole('button', { name: 'Eliminar muro' })).toBeNull();
@@ -498,5 +506,60 @@ describe('WallEditor', () => {
     expect(columnCount()).toBe(2);
     expect(autosaveStatus().textContent).toContain('Canal fuera del catálogo: XX.FAKE..BHZ');
     expect((screen.getByPlaceholderText('Mi muro') as HTMLInputElement).value).toBe('Andes');
+  });
+
+  describe('plantillas (F6)', () => {
+    it('?wall=region-*: solo lectura — sin armador, sin renombrar ni eliminar, sin autoguardado', async () => {
+      arrange([]);
+      renderManager('region-sudamerica');
+      await waitFor(() =>
+        expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Mega Wall — Sudamérica')
+      );
+      expect(screen.getByLabelText('Nombre del muro')).toHaveAttribute('readonly');
+      expect(screen.getByRole('button', { name: 'Usar plantilla' })).toBeEnabled();
+      // Sin DnD: el armador (y su buscador de catálogo) no se monta
+      expect(screen.queryByPlaceholderText(/Buscar/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Renombrar' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Eliminar muro' })).toBeNull();
+      expect(screen.getByRole('list', { name: 'Mega Wall — Sudamérica' })).toHaveTextContent('Tokyo');
+      expect(wallsMock.updateWall).not.toHaveBeenCalled();
+    });
+
+    it('?wall=global también abre en solo lectura', async () => {
+      arrange([]);
+      renderManager('global');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Usar plantilla' })).toBeTruthy());
+      expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Global');
+    });
+
+    it('"Usar plantilla" crea el muro propio y lo abre editable', async () => {
+      arrange([]);
+      const created = { id: 'w9', name: 'Mega Wall — Sudamérica', layout: LAYOUT, created_at: '', updated_at: '', rejected: [] };
+      wallsMock.copyWallTemplate.mockResolvedValue(created);
+      renderManager('region-sudamerica');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Usar plantilla' })).toBeTruthy());
+      wallsMock.listWalls.mockResolvedValue([created]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Usar plantilla' }));
+
+      expect(wallsMock.copyWallTemplate).toHaveBeenCalledWith('region-sudamerica');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Usar plantilla' })).toBeNull());
+      expect(screen.getByLabelText('Nombre del muro')).not.toHaveAttribute('readonly');
+      // El armador vuelve: prueba que la aserción negativa de solo lectura no es ciega
+      expect(screen.getByPlaceholderText(/Buscar/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Mega Wall — Sudamérica', pressed: true })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Eliminar muro' }).length).toBeGreaterThan(0);
+    });
+
+    it('"Usar plantilla" sin sesión (null) avisa y no cambia de muro', async () => {
+      arrange([]);
+      wallsMock.copyWallTemplate.mockResolvedValue(null);
+      renderManager('region-sudamerica');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Usar plantilla' })).toBeTruthy());
+      fireEvent.click(screen.getByRole('button', { name: 'Usar plantilla' }));
+      await waitFor(() => expect(screen.getByText('Inicie sesión para guardar muros')).toBeTruthy());
+      expect(screen.getByRole('button', { name: 'Usar plantilla' })).toBeTruthy();
+    });
   });
 });
