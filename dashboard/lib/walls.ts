@@ -6,7 +6,8 @@
  */
 
 import { ApiStatusError } from './auth';
-import type { Wall, WallPayload, WallResponse } from './types';
+import type { Wall, WallLayout, WallPayload, WallResponse } from './types';
+import type { WallFileV1 } from './wall-file';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
@@ -53,6 +54,24 @@ export async function copyWallTemplate(
   templateId: string
 ): Promise<(Wall & { rejected: RejectedChannel[] }) | null> {
   return request(`/walls/templates/${encodeURIComponent(templateId)}/use`, { method: 'POST' });
+}
+
+/** Lo que `dry_run` devuelve: el muro saneado que se crearía, sin crearlo. */
+export interface WallImportPreview {
+  name: string;
+  layout: WallLayout;
+  rejected: RejectedChannel[];
+}
+
+/** `POST /walls/import`: con `dryRun` solo previsualiza; sin él crea SIEMPRE un
+ * muro nuevo (nombre tomado → sufijo). null = sin sesión. */
+export async function importWall(file: WallFileV1, opts: { dryRun: true }): Promise<WallImportPreview | null>;
+export async function importWall(
+  file: WallFileV1,
+  opts: { dryRun: false }
+): Promise<(Wall & { rejected: RejectedChannel[] }) | null>;
+export async function importWall(file: WallFileV1, { dryRun }: { dryRun: boolean }) {
+  return request(`/walls/import${dryRun ? '?dry_run=true' : ''}`, { method: 'POST', body: JSON.stringify(file) });
 }
 
 export async function createWall(payload: WallPayload): Promise<Wall | null> {

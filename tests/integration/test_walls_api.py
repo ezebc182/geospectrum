@@ -417,3 +417,133 @@ def test_filas_sembradas_con_nombre_de_plantilla_no_se_tocan(client, viewer_user
     assert copy.json()["id"] != seeded["id"]
     assert copy.json()["name"] == f"{template['name']} (2)"
     assert _stored_layout(_migrated, seeded["id"]) == LAYOUT
+
+
+# --- F7 (espectrogramas-muro-editor): import JSON ---
+
+
+def _wall_file(layout: dict | None = None, **overrides) -> dict:
+    return {
+        "format": "geospectrum.wall",
+        "version": 1,
+        "name": "Importado",
+        "layout": layout if layout is not None else LAYOUT,
+        **overrides,
+    }
+
+
+def test_import_sin_sesion_da_401(client, viewer_user, _migrated):
+    _logout(client)
+    assert client.post("/walls/import", json=_wall_file()).status_code == 401
+    assert _wall_count(_migrated) == 0
+
+
+def test_import_de_65kb_da_413_y_no_crea(client, viewer_user, _migrated):
+    _login_as(viewer_user, client)
+    huge = _wall_file(name="x" * (65 * 1024))
+
+    response = client.post("/walls/import", json=huge)
+
+    assert response.status_code == 413
+    assert _wall_count(_migrated) == 0
+
+
+def test_import_grande_sin_content_length_da_413(client, viewer_user, _migrated):
+    """Chunked (sin Content-Length): el tope lo aplica la lectura acotada."""
+    _login_as(viewer_user, client)
+
+    def chunks():
+        yield b'{"format": "geospectrum.wall", "name": "'
+        for _ in range(70):
+            yield b"x" * 1024
+        yield b'"}'
+
+    response = client.post(
+        "/walls/import", content=chunks(), headers={"content-type": "application/json"}
+    )
+
+    assert response.status_code == 413
+    assert _wall_count(_migrated) == 0
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        _wall_file(version=2),
+        _wall_file(format="otro.formato"),
+        {**_wall_file(), "owner": "alguien"},
+    ],
+    ids=["version_2", "formato_ajeno", "clave_extra"],
+)
+def test_import_con_cabecera_invalida_da_422_y_no_crea(client, viewer_user, _migrated, doc):
+    _login_as(viewer_user, client)
+
+    response = client.post("/walls/import", json=doc)
+
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], str)
+    assert _wall_count(_migrated) == 0
+
+
+def test_import_json_roto_da_422(client, viewer_user, _migrated):
+    _login_as(viewer_user, client)
+    response = client.post(
+        "/walls/import", content=b"{no es json", headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert _wall_count(_migrated) == 0
+
+
+def test_import_layout_estructural_invalido_da_422(client, viewer_user, _migrated):
+    _login_as(viewer_user, client)
+    response = client.post("/walls/import", json=_wall_file(_with_extra_key_in_group()))
+    assert response.status_code == 422
+    assert _wall_count(_migrated) == 0
+
+
+MIXED_LAYOUT = _layout_with("IU.MAJO.00.BHZ", "XX.NADA..BHZ", "IU.MAJO.00.BHZ")
+
+
+def test_import_dry_run_reporta_rechazados_y_no_crea(client, viewer_user, _migrated):
+    _login_as(viewer_user, client)
+
+    response = client.post("/walls/import?dry_run=true", json=_wall_file(MIXED_LAYOUT))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Importado"
+    assert body["rejected"] == [
+        {"channel": "XX.NADA..BHZ", "reason": "notAllowed"},
+        {"channel": "IU.MAJO.00.BHZ", "reason": "duplicate"},
+    ]
+    assert body["layout"] == _layout_with("IU.MAJO.00.BHZ")
+    assert "id" not in body
+    assert _wall_count(_migrated) == 0
+
+
+def test_import_crea_muro_saneado(client, viewer_user, _migrated):
+    _login_as(viewer_user, client)
+
+    response = client.post("/walls/import", json=_wall_file(MIXED_LAYOUT))
+
+    assert response.status_code == 201
+    body = response.json()
+    assert len(body["rejected"]) == 2
+    assert _stored_layout(_migrated, body["id"]) == _layout_with("IU.MAJO.00.BHZ")
+    assert _wall_count(_migrated) == 1
+
+
+def test_import_con_nombre_existente_crea_otro_y_no_toca_el_original(
+    client, viewer_user, _migrated
+):
+    _login_as(viewer_user, client)
+    original = client.post("/walls", json={"name": "Andes", "layout": LAYOUT}).json()
+    other = _layout_with("IU.MAJO.00.BHZ")
+
+    response = client.post("/walls/import", json=_wall_file(other, name="Andes"))
+
+    assert response.status_code == 201
+    assert response.json()["id"] != original["id"]
+    assert response.json()["name"] == "Andes (2)"
+    assert _stored_layout(_migrated, original["id"]) == LAYOUT
+    assert _wall_count(_migrated) == 2

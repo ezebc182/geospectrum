@@ -6,7 +6,7 @@ por eso WallUpdate tiene los mismos campos obligatorios que WallCreate.
 """
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -93,4 +93,26 @@ class WallPublic(BaseModel):
 class WallPublicWithReport(WallPublic):
     """Muro creado desde un layout ajeno (plantilla, import): canales quitados al sanear."""
 
+    rejected: list[dict]
+
+
+# Tope del archivo de import: un muro de 120 canales serializado ronda los 10 KB
+MAX_WALL_IMPORT_BYTES = 64 * 1024
+
+
+class WallImport(BaseModel):
+    """Archivo de muro exportado (`geospectrum.wall` v1). Esquema cerrado."""
+
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["geospectrum.wall"]
+    version: Literal[1]
+    name: str = Field(..., min_length=1, max_length=120)
+    layout: dict
+
+
+class WallImportPreview(BaseModel):
+    """Respuesta de `dry_run`: lo que se crearía, sin crearlo."""
+
+    name: str
+    layout: dict
     rejected: list[dict]
