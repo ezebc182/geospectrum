@@ -17,4 +17,16 @@ describe('/spectrograms-live', () => {
     await Page({ searchParams: Promise.resolve({ tab: 'wall' }) });
     expect(permanentRedirect).toHaveBeenCalledWith('/spectrograms?tab=wall');
   });
+
+  it('preserva el deep link al Editor con el muro (?tab=editor&wall=<id>)', async () => {
+    const { default: Page } = await import('./page');
+    await Page({ searchParams: Promise.resolve({ tab: 'editor', wall: 'w1' }) });
+    expect(permanentRedirect).toHaveBeenCalledWith('/spectrograms?tab=editor&wall=w1');
+  });
+
+  it('preserva ?wall= solo', async () => {
+    const { default: Page } = await import('./page');
+    await Page({ searchParams: Promise.resolve({ wall: 'w1' }) });
+    expect(permanentRedirect).toHaveBeenCalledWith('/spectrograms?wall=w1');
+  });
 });

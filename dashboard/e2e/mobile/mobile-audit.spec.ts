@@ -26,7 +26,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type WebSocket } from '@playwright/test';
 import { measureRoute, pickLongestArea, restoreArea } from './audit-helpers';
 import { routeSlug, summarize, type RouteMeasure } from './audit-logic';
 
@@ -93,6 +93,32 @@ test('auditoría mobile 360', async ({ page }, testInfo) => {
         expect.soft(m.smallTargets, `${route}: targets < 44 px`).toEqual([]);
         expect.soft(m.smallFonts, `${route}: campos < 16 px`).toEqual([]);
         expect.soft(m.unnamedButtons, `${route}: botones sin nombre`).toEqual([]);
+      });
+    }
+    if (!anon) {
+      // F3: en el teléfono el muro no debe tener más de 12 tiras vivas a la vez
+      // (cada una = un WebSocket). Global tiene ~116 canales: se scrollea todo.
+      const route = '/spectrograms?tab=wall&wall=global';
+      await test.step(`${route}: tope de WebSockets`, async () => {
+        let open = 0;
+        let maxOpen = 0;
+        const onSocket = (ws: WebSocket) => {
+          open += 1;
+          maxOpen = Math.max(maxOpen, open);
+          ws.on('close', () => (open -= 1));
+        };
+        page.on('websocket', onSocket);
+        try {
+          await page.goto(route);
+          await settle(page);
+          for (let i = 0; i < 10; i += 1) {
+            await page.mouse.wheel(0, 600);
+            await page.waitForTimeout(400);
+          }
+        } finally {
+          page.off('websocket', onSocket);
+        }
+        expect.soft(maxOpen, `${route}: WebSockets simultáneos`).toBeLessThanOrEqual(12);
       });
     }
   } finally {

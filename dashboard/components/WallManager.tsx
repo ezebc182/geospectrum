@@ -32,7 +32,7 @@ interface PendingDuplicate {
   layout: WallLayout;
 }
 
-export function WallManager() {
+export function WallManager({ initialWallId }: { initialWallId?: string } = {}) {
   const { notify } = useToast();
   const t = useTranslations('charts.spectrogramsPage.wall');
   const { data: walls, mutate } = useSWR('walls-list', () => listWalls(), {
@@ -51,7 +51,9 @@ export function WallManager() {
     { revalidateOnFocus: false }
   );
 
-  const [selectedId, setSelectedId] = useState<'new' | string>('new');
+  // Deep link ?tab=editor&wall=<id>: si no es un muro propio, el efecto de
+  // carga lo baja a "nuevo" cuando llega la lista.
+  const [selectedId, setSelectedId] = useState<'new' | string>(initialWallId ?? 'new');
   const [name, setName] = useState('');
   const [layout, setLayout] = useState<WallLayout>(createEmptyLayout);
   const [saving, setSaving] = useState(false);
@@ -120,6 +122,9 @@ export function WallManager() {
       setName(wall.name);
       setLayout(withGroupKeys(wall.layout));
       setLoadedId(selectedId);
+    } else if (walls !== undefined) {
+      // Id ajeno, Global o borrado: nunca editar algo que no es propio.
+      setSelectedId('new');
     }
     // Deliberadamente sin `pendingDuplicate` en deps (ver comentario arriba).
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -46,13 +46,13 @@ function SwrHandle() {
   return null;
 }
 
-function renderManager() {
+function renderManager(initialWallId?: string) {
   render(
     <NextIntlClientProvider locale="es-AR" messages={es}>
       <ToastProvider>
         <SWRConfig value={{ provider: () => new Map() }}>
         <SwrHandle />
-        <WallManager />
+        <WallManager initialWallId={initialWallId} />
       </SWRConfig>
     </ToastProvider>
     </NextIntlClientProvider>
@@ -83,6 +83,21 @@ function arrange(walls: unknown[] | null = [], catalog: unknown[] = CATALOG) {
 }
 
 describe('WallManager', () => {
+  it('deep link ?tab=editor&wall=<id propio>: abre ese muro cargado', async () => {
+    arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
+    renderManager('w1');
+    await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue('Andes'));
+    expect(screen.getByTestId('preview-wall').textContent).toBe('Andes');
+  });
+
+  it('deep link con id ajeno o Global: cae a muro nuevo, nunca edita algo que no es suyo', async () => {
+    arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
+    renderManager('global');
+    await waitFor(() => expect(wallsMock.listWalls).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByLabelText('Nombre del muro')).toHaveValue(''));
+    expect(screen.queryByRole('button', { name: 'Eliminar muro' })).toBeNull();
+  });
+
   it('lista los muros del usuario y muestra la preview del seleccionado', async () => {
     arrange([{ id: 'w1', name: 'Andes', layout: LAYOUT, created_at: '', updated_at: '' }]);
     renderManager();

@@ -420,6 +420,7 @@
       "wall": {
         "tabCards": "Tarjetas",
         "tabWall": "Muro",
+        "tabEditor": "Editor",
         "catalogTitle": "Canales disponibles",
         "searchPlaceholder": "Buscar ciudad, estación o canal",
         "add": "Agregar",
@@ -475,7 +476,11 @@
         "dndEnd": "{name} quedó en {target}.",
         "dndEndNone": "{name} se soltó fuera de un destino y quedó donde estaba.",
         "dndCancel": "Se canceló el arrastre. {name} quedó donde estaba.",
-        "dndInstructions": "Para tomar un grupo o canal, presione Espacio o Enter sobre el asa. Muévalo con las flechas, suéltelo con Espacio o Enter, o cancele con Escape."
+        "dndInstructions": "Para tomar un grupo o canal, presione Espacio o Enter sobre el asa. Muévalo con las flechas, suéltelo con Espacio o Enter, o cancele con Escape.",
+        "pickWall": "Elegir muro",
+        "globalSection": "Global",
+        "columnsNav": "Columnas del muro",
+        "loadingWall": "Cargando muro…"
       }
     }
   },

@@ -9,7 +9,7 @@ class FakeIO {
   observed = new Set<Element>();
   constructor(
     public cb: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void,
-    public options?: { rootMargin?: string }
+    public options?: { rootMargin?: string; root?: Element | null }
   ) {
     FakeIO.instances.push(this);
   }
@@ -24,8 +24,10 @@ class FakeIO {
 const ORDER = ['A', 'B', 'C'];
 
 /** Monta el hook y registra un elemento por canal, como hace el muro. */
-function setup(order = ORDER, cap?: number) {
-  const hook = renderHook(({ o, c }) => useLazyStrips(o, c), { initialProps: { o: order, c: cap } });
+function setup(order = ORDER, cap?: number, root: Element | null = null) {
+  const hook = renderHook(({ o, c, r }) => useLazyStrips(o, c, r), {
+    initialProps: { o: order, c: cap, r: root },
+  });
   const els = Object.fromEntries(order.map((ch) => [ch, document.createElement('div')]));
   act(() => {
     for (const ch of order) hook.result.current.register(ch)(els[ch]);
@@ -47,6 +49,20 @@ describe('useLazyStrips con IntersectionObserver', () => {
   it('usa UN solo observer por muro, con el margen del design, y observa cada tira', () => {
     const { io } = setup();
     expect(FakeIO.instances).toHaveLength(1);
+    expect(io().options?.rootMargin).toBe(ROOT_MARGIN);
+    expect(io().observed.size).toBe(3);
+  });
+
+  it('sin root explícito observa contra el viewport (root null)', () => {
+    const { io } = setup();
+    expect(io().options?.root ?? null).toBeNull();
+  });
+
+  it('con root (muro que scrollea solo) crea el observer sobre ese contenedor y re-observa las tiras', () => {
+    const { hook, io } = setup();
+    const scroller = document.createElement('div');
+    hook.rerender({ o: ORDER, c: undefined, r: scroller });
+    expect(io().options?.root).toBe(scroller);
     expect(io().options?.rootMargin).toBe(ROOT_MARGIN);
     expect(io().observed.size).toBe(3);
   });

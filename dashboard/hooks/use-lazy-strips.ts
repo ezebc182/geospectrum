@@ -19,8 +19,12 @@ function sameSet(a: Set<string>, b: Set<string>) {
  * un callback ref estable por canal para el elemento de cada tira.
  * Sin IntersectionObserver (navegador viejo / SSR) todo cuenta como visible y
  * el cap sigue rigiendo.
+ *
+ * `root`: el contenedor que scrollea cuando el muro es su propio scroller
+ * (null = viewport). Sin esto el `rootMargin` no anticipa nada dentro de él.
+ * Debe llegar como estado (callback ref), no como `ref.current`.
  */
-export function useLazyStrips(order: string[], cap?: number) {
+export function useLazyStrips(order: string[], cap?: number, root: Element | null = null) {
   // Refs para que el callback del observer (creado una sola vez) lea siempre lo último.
   const orderRef = useRef(order);
   orderRef.current = order;
@@ -80,7 +84,7 @@ export function useLazyStrips(order: string[], cap?: number) {
         }
         recompute();
       },
-      { rootMargin: ROOT_MARGIN }
+      { root, rootMargin: ROOT_MARGIN }
     );
     ioRef.current = io;
     // Las tiras se registraron en el commit, antes de este efecto.
@@ -89,7 +93,7 @@ export function useLazyStrips(order: string[], cap?: number) {
       io.disconnect();
       ioRef.current = null;
     };
-  }, [recompute]);
+  }, [recompute, root]);
 
   // Cambió el muro o el tope: replanificar (la clave evita depender de la identidad del array).
   const orderKey = order.join('\n');
