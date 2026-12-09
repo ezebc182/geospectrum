@@ -13,7 +13,7 @@
 import { Suspense, useEffect } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { WallManager } from '@/components/WallManager';
+import { WallEditor } from '@/components/WallEditor';
 import { WallView } from '@/components/WallView';
 import { Activity } from 'lucide-react';
 
@@ -82,7 +82,7 @@ function SpectrogramsLiveView() {
       </div>
 
       {tab === 'wall' && <WallView />}
-      {tab === 'editor' && <WallManager initialWallId={searchParams.get('wall') ?? undefined} />}
+      {tab === 'editor' && <WallEditor initialWallId={searchParams.get('wall') ?? undefined} />}
     </div>
   );
 }

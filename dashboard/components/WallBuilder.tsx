@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { ColumnChips } from './ColumnChips';
 import type { WallChannel, WallLayout } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
@@ -122,7 +123,7 @@ function useReducedMotion() {
   return reduced;
 }
 
-/** Id dnd-kit del grupo: la `key` efímera (WallManager la asigna); sin ella, la posición. */
+/** Id dnd-kit del grupo: la `key` efímera (WallEditor la asigna); sin ella, la posición. */
 function groupId(key: string | undefined, ci: number, gi: number) {
   return `grp:${key ?? `${ci}-${gi}`}`;
 }
@@ -179,6 +180,8 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
   }, [catalog, search]);
 
   const activeGroup = layout.columns[active.col]?.groups[active.group];
+  // < 640 px se ve una columna por vez: la del grupo activo (acotada si se borró).
+  const shownCol = Math.min(active.col, Math.max(0, layout.columns.length - 1));
   const activeGroupExists = Boolean(activeGroup);
 
   /** Nombre legible de un nodo dnd-kit para los anuncios y el overlay. */
@@ -264,9 +267,9 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
           </button>
         </div>
       )}
-    <div className="flex flex-col gap-4 md:flex-row">
-      {/* Catálogo: inline desde md; en móvil, detrás de un botón que abre una hoja inferior */}
-      <div className="hidden w-64 shrink-0 rounded-md border border-border p-2 md:block">
+    <div className="flex flex-col gap-4 lg:flex-row">
+      {/* Catálogo: lateral desde lg (≥ 1024 px); debajo, detrás de un botón que abre una hoja inferior */}
+      <div className="hidden w-64 shrink-0 rounded-md border border-border p-2 lg:block">
         <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
           {t('catalogTitle')}
         </div>
@@ -277,7 +280,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
           <button
             type="button"
             disabled={!activeGroupExists}
-            className="flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-40 md:hidden"
+            className="flex min-h-11 w-full items-center justify-center gap-1 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted disabled:opacity-40 lg:hidden"
           >
             <Plus className="h-4 w-4" /> {t('addChannelsTo', { group: activeGroup?.title ?? '' })}
           </button>
@@ -287,13 +290,19 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
         </BottomSheet>
       </Sheet>
 
-      {/* Estructura del muro */}
+      {/* Estructura del muro; en el teléfono, chips para elegir la columna visible */}
+      <ColumnChips
+        labels={layout.columns.map((_, ci) => t('column', { number: ci + 1 }))}
+        active={shownCol}
+        onSelect={(ci) => setActive({ col: ci, group: 0 })}
+      />
       {/* Carrusel: una columna por vista a 360 px; min-w-0 evita que la página scrollee en horizontal */}
       <div className="flex min-w-0 flex-1 snap-x snap-mandatory gap-4 overflow-x-auto pb-2 md:gap-6">
         {layout.columns.map((column, ci) => (
           <BuilderColumn
             key={ci}
             col={ci}
+            hiddenOnPhone={ci !== shownCol}
             title={t('column', { number: ci + 1 })}
             count={t('channelsCount', { count: column.groups.reduce((n, g) => n + g.channels.length, 0) })}
             removeLabel={t('removeColumn')}
@@ -437,6 +446,7 @@ export function WallBuilder({ layout, onChange, catalog }: WallBuilderProps) {
 /** Columna: destino de grupos (`col:<ci>`) con su lista ordenable. */
 function BuilderColumn({
   col,
+  hiddenOnPhone,
   title,
   count,
   removeLabel,
@@ -447,6 +457,8 @@ function BuilderColumn({
   children,
 }: {
   col: number;
+  /** < 640 px solo se muestra la columna elegida con los chips. */
+  hiddenOnPhone: boolean;
   title: string;
   count: string;
   removeLabel: string;
@@ -462,7 +474,11 @@ function BuilderColumn({
     <section
       ref={setNodeRef}
       aria-label={title}
-      className={cn('w-[85vw] max-w-xs shrink-0 snap-start space-y-4 rounded-lg md:w-64 border border-border p-3', targetClasses(accepts(active, data), isOver))}
+      className={cn(
+        'w-[85vw] max-w-xs shrink-0 snap-start space-y-4 rounded-lg border border-border p-3 max-sm:w-full max-sm:max-w-none md:w-64',
+        hiddenOnPhone && 'max-sm:hidden',
+        targetClasses(accepts(active, data), isOver)
+      )}
     >
       <header className="flex items-center justify-between gap-2">
         <div>

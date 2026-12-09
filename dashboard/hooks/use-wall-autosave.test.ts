@@ -174,12 +174,13 @@ describe('useWallAutosave — errores (nunca revierte)', () => {
   });
 
   it.each([
-    ['422', () => Promise.reject(new ApiStatusError(422, 'bad'))],
-    ['500', () => Promise.reject(new ApiStatusError(500, 'boom'))],
-    ['red', () => Promise.reject(new TypeError('Failed to fetch'))],
-  ])('%s ⇒ error, y retry() reenvía el último layout no confirmado ⇒ saved', async (_n, outcome) => {
+    ['422', () => Promise.reject(new ApiStatusError(422, 'bad')), 'invalid', 'bad'],
+    ['500', () => Promise.reject(new ApiStatusError(500, 'boom')), 'error', null],
+    ['red', () => Promise.reject(new TypeError('Failed to fetch')), 'error', null],
+  ])('%s ⇒ estado de error (con el motivo solo en 422), y retry() reenvía el último layout no confirmado ⇒ saved', async (_n, outcome, expected, detail) => {
     const { result, local, onSaved } = await failWith(outcome as () => Promise<Wall | null>);
-    expect(status(result)).toBe('error');
+    expect(status(result)).toBe(expected);
+    expect(result.current.detail).toBe(detail);
     expect(onSaved).not.toHaveBeenCalled();
 
     put.mockResolvedValueOnce(wall('w1', local));

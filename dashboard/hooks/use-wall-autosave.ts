@@ -13,7 +13,7 @@ import type { Wall, WallLayout } from '@/lib/types';
 import { stripGroupKeys } from '@/lib/wall-editor';
 import { updateWall } from '@/lib/walls';
 
-export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'needSession' | 'notFound';
+export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'invalid' | 'needSession' | 'notFound';
 
 interface Pending {
   wallId: string;
@@ -35,8 +35,10 @@ export function useWallAutosave({
   layout: WallLayout;
   onSaved: (wall: Wall) => void;
   debounceMs?: number;
-}): { status: AutosaveStatus; retry: () => void } {
+}): { status: AutosaveStatus; detail: string | null; retry: () => void } {
   const [status, setStatus] = useState<AutosaveStatus>('idle');
+  // Motivo del 422 (el `detail` del backend): el layout local NO se toca.
+  const [detail, setDetail] = useState<string | null>(null);
   const lastLayoutRef = useRef(layout);
   const pendingRef = useRef<Pending | null>(null);
   const failedRef = useRef<Pending | null>(null);
@@ -65,7 +67,10 @@ export function useWallAutosave({
       }
     } catch (error) {
       failedRef.current = p;
-      if (live()) setStatus(error instanceof ApiStatusError && error.status === 404 ? 'notFound' : 'error');
+      if (!live()) return;
+      const code = error instanceof ApiStatusError ? error.status : null;
+      setDetail(code === 422 ? (error as ApiStatusError).message : null);
+      setStatus(code === 404 ? 'notFound' : code === 422 ? 'invalid' : 'error');
     } finally {
       inFlightRef.current = false;
       // Coalescencia: lo que se acumuló durante el vuelo sale ahora, si el
@@ -148,5 +153,5 @@ export function useWallAutosave({
     void send(p);
   }, [send]);
 
-  return { status, retry };
+  return { status, detail, retry };
 }
