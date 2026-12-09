@@ -54,3 +54,18 @@ describe('SpectronetStrip', () => {
     expect(screen.getByTestId('strip-metrics-band').className).toContain('absolute');
   });
 });
+
+describe('SpectronetStrip — montaje perezoso', () => {
+  it('con live=false muestra placeholder con la etiqueta y NO monta el canvas (sin WS ni fetch)', () => {
+    render(<SpectronetStrip channel="JP.JYT..BHZ" label="Tokyo" width={300} height={40} live={false} />);
+    expect(screen.queryByTestId('canvas-mock')).toBeNull();
+    expect(screen.getByTestId('strip-placeholder')).toBeTruthy();
+    expect(screen.getByText('TOKYO')).toBeTruthy();
+  });
+
+  it('con live=true monta el canvas', () => {
+    render(<SpectronetStrip channel="JP.JYT..BHZ" label="Tokyo" width={300} height={40} live />);
+    expect(screen.getByTestId('canvas-mock')).toBeTruthy();
+    expect(screen.queryByTestId('strip-placeholder')).toBeNull();
+  });
+});
