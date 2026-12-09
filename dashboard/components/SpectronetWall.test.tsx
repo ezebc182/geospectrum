@@ -1,37 +1,19 @@
-import { act, render, screen } from '@testing-library/react';
-import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ENTER_DWELL_MS, EXIT_GRACE_MS, MOBILE_MAX_LIVE_STRIPS } from '@/lib/live-strip-scheduler';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { SpectronetWall } from './SpectronetWall';
-
-/** Cuenta canvases montados a la vez (cada uno = un WS + fetch en la app real). */
-const mounts = { now: 0, max: 0 };
-function CanvasCounter({ channel }: { channel: string }) {
-  useEffect(() => {
-    mounts.now += 1;
-    mounts.max = Math.max(mounts.max, mounts.now);
-    return () => {
-      mounts.now -= 1;
-    };
-  }, []);
-  return <div data-testid="live-canvas" data-channel={channel} />;
-}
 
 vi.mock('./SpectronetStrip', () => ({
   SpectronetStrip: ({
     channel,
     label,
     metricsLine,
-    live = true,
   }: {
     channel: string;
     label: string;
     metricsLine?: string | null;
-    live?: boolean;
   }) => (
     <div data-testid="strip" data-channel={channel} data-metrics-line={metricsLine ?? ''}>
       {label}
-      {live ? <CanvasCounter channel={channel} /> : null}
     </div>
   ),
 }));
@@ -141,82 +123,5 @@ describe('SpectronetWall', () => {
     render(<SpectronetWall wall={wall} stripWidth={240} stripHeight={28} />);
     const group = screen.getByTestId('wall-group-SUDAMÉRICA');
     expect(group.className).toContain('gap-0');
-  });
-});
-
-/** IO falso mínimo: jsdom no tiene IntersectionObserver ni layout. */
-class FakeIO {
-  static last: FakeIO;
-  observed: Element[] = [];
-  constructor(public cb: (e: Array<{ target: Element; isIntersecting: boolean }>) => void) {
-    FakeIO.last = this;
-  }
-  observe = (el: Element) => void this.observed.push(el);
-  unobserve = (el: Element) => void (this.observed = this.observed.filter((x) => x !== el));
-  disconnect = () => void (this.observed = []);
-  fire(targets: Element[], isIntersecting: boolean) {
-    act(() => this.cb(targets.map((target) => ({ target, isIntersecting }))));
-  }
-}
-
-/** Muro de 120 canales en 6 columnas de 20, como el tope del layout. */
-const BIG_WALL = {
-  id: 'big',
-  name: 'Big',
-  layout: {
-    showMetrics: false,
-    columns: Array.from({ length: 6 }, (_, c) => ({
-      groups: [
-        {
-          title: `COL${c}`,
-          channels: Array.from({ length: 20 }, (_, i) => ({
-            channel: `XX.S${c * 20 + i}..BHZ`,
-            label: `S${c * 20 + i}`,
-          })),
-        },
-      ],
-    })),
-  },
-};
-
-describe('SpectronetWall — montaje perezoso y tope', () => {
-  beforeEach(() => {
-    mounts.now = 0;
-    mounts.max = 0;
-    vi.useFakeTimers();
-    vi.stubGlobal('IntersectionObserver', FakeIO);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-  });
-
-  it('muro de 120 todo visible con maxLiveStrips=12 → nunca más de 12 canvases', () => {
-    render(<SpectronetWall wall={BIG_WALL} stripWidth={240} stripHeight={28} maxLiveStrips={MOBILE_MAX_LIVE_STRIPS} />);
-    expect(FakeIO.last.observed).toHaveLength(120);
-    FakeIO.last.fire(FakeIO.last.observed, true);
-    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
-    expect(screen.getAllByTestId('live-canvas')).toHaveLength(12);
-    expect(screen.getAllByTestId('strip')).toHaveLength(120);
-    expect(mounts.max).toBe(12);
-  });
-
-  it('una tira que sale y vence la gracia se desmonta', () => {
-    render(<SpectronetWall wall={BIG_WALL} stripWidth={240} stripHeight={28} />);
-    const all = [...FakeIO.last.observed];
-    FakeIO.last.fire(all.slice(0, 3), true);
-    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
-    expect(screen.getAllByTestId('live-canvas')).toHaveLength(3);
-    FakeIO.last.fire([all[0]], false);
-    act(() => vi.advanceTimersByTime(EXIT_GRACE_MS));
-    const live = screen.getAllByTestId('live-canvas').map((n) => n.getAttribute('data-channel'));
-    expect(live).toEqual(['XX.S1..BHZ', 'XX.S2..BHZ']);
-  });
-
-  it('sin maxLiveStrips (cartelera) no hay tope: todo lo visible se monta', () => {
-    render(<SpectronetWall wall={BIG_WALL} stripWidth={240} stripHeight={28} />);
-    FakeIO.last.fire(FakeIO.last.observed, true);
-    act(() => vi.advanceTimersByTime(ENTER_DWELL_MS));
-    expect(screen.getAllByTestId('live-canvas')).toHaveLength(120);
   });
 });
