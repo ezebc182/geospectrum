@@ -12,6 +12,7 @@ Lo que se fija:
 - /events/recent devuelve 503 (no lista vacía) cuando no hay histórico
 """
 
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock
 
 import pytest
@@ -74,7 +75,15 @@ def client(monkeypatch):
     import src.main as main
 
     monkeypatch.setattr(main, "event_bus", _FakeBus(), raising=False)
+    # El lifespan real abre un pool de asyncpg contra localhost:5433 y sin base
+    # local tumba los 9 tests; cada test arma su app.state.event_store a mano.
+    monkeypatch.setattr(main.app.router, "lifespan_context", _noop_lifespan)
     return main
+
+
+@asynccontextmanager
+async def _noop_lifespan(_app):
+    yield
 
 
 class TestSnapshot:
