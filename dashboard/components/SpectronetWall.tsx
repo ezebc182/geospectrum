@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { WallResponse } from '@/lib/types';
 import { formatWallMetricsLine, type StationMetrics } from '@/lib/station-metrics';
 import { useLazyStrips } from '@/hooks/use-lazy-strips';
+import { useWallLabel } from '@/lib/wall-labels';
 import { useMediaQuery } from '@/hooks/use-mobile';
 import { SPECTRONET_LABEL_WIDTH, SpectronetStrip } from './SpectronetStrip';
 
@@ -64,6 +65,7 @@ export function SpectronetWall({
   activeColumn,
 }: SpectronetWallProps) {
   // El flag lo persiste el armador (W2) y acá por fin hace algo.
+  const wallLabel = useWallLabel();
   const showMetrics = wall.layout.showMetrics;
   const now = nowMs ?? Date.now();
   const fluid = stripWidth === undefined;
@@ -119,7 +121,7 @@ export function SpectronetWall({
           {column.groups.map((group) => (
             <div key={group.key ?? group.title}>
               <div className="border-b border-gray-700 bg-black px-1 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
-                {group.title}
+                {wallLabel(group.title)}
               </div>
               <div data-testid={`wall-group-${group.title}`} className="flex flex-col gap-0">
                 {group.channels.map((ch) => {

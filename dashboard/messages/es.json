@@ -547,7 +547,26 @@
           "nameConflict": "Ya tiene un muro llamado «{name}». Renómbrelo y vuelva a intentar.",
           "rejected": "El servidor rechazó el muro: {detail}",
           "needSession": "Inicie sesión para importar el muro."
-        }
+        },
+        "copyOf": "{name} (copia)"
+      },
+      "regions": {
+        "norteamerica": "NORTEAMÉRICA",
+        "centroamerica-y-caribe": "CENTROAMÉRICA Y CARIBE",
+        "sudamerica": "SUDAMÉRICA",
+        "europa-mediterraneo": "EUROPA-MEDITERRÁNEO",
+        "asia-pacifico": "ASIA-PACÍFICO",
+        "oceania": "OCEANÍA",
+        "africa-y-medio-oriente": "ÁFRICA Y MEDIO ORIENTE",
+        "otros": "OTROS",
+        "mega-wall-norteamerica": "Mega Wall — Norteamérica",
+        "mega-wall-centroamerica-y-caribe": "Mega Wall — Centroamérica y Caribe",
+        "mega-wall-sudamerica": "Mega Wall — Sudamérica",
+        "mega-wall-europa-y-mediterraneo": "Mega Wall — Europa y Mediterráneo",
+        "mega-wall-asia-pacifico": "Mega Wall — Asia-Pacífico",
+        "mega-wall-oceania": "Mega Wall — Oceanía",
+        "mega-wall-africa-y-medio-oriente": "Mega Wall — África y Medio Oriente",
+        "mega-wall-otros": "Mega Wall — Otros"
       }
     }
   },

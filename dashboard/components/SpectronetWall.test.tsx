@@ -1,8 +1,14 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render as rtlRender, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENTER_DWELL_MS, EXIT_GRACE_MS, MOBILE_MAX_LIVE_STRIPS } from '@/lib/live-strip-scheduler';
+import { IntlTestProvider } from '@/lib/test-intl';
+import en from '@/messages/en.json';
 import { SpectronetWall, computeStripWidth } from './SpectronetWall';
+
+// useWallLabel necesita el provider de next-intl (traduce los títulos de región)
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: IntlTestProvider });
 
 /** Cuenta canvases montados a la vez (cada uno = un WS + fetch en la app real). */
 const mounts = { now: 0, max: 0 };
@@ -307,5 +313,29 @@ describe('computeStripWidth', () => {
   });
   it('sin medir todavía devuelve un ancho positivo', () => {
     expect(computeStripWidth({ containerWidth: 0, columns: 3, fitAll: false })).toBeGreaterThan(0);
+  });
+});
+
+describe('SpectronetWall — títulos de región traducidos', () => {
+  const wall = {
+    id: 'global',
+    name: 'Global',
+    layout: {
+      showMetrics: false,
+      columns: [{ groups: [{ title: 'SUDAMÉRICA', channels: [] }, { title: 'Mis volcanes', channels: [] }] }],
+    },
+  } as unknown as Parameters<typeof SpectronetWall>[0]['wall'];
+
+  it('en inglés traduce la región del sistema y deja el título libre tal cual', () => {
+    rtlRender(<SpectronetWall wall={wall} stripWidth={240} stripHeight={28} />, {
+      wrapper: ({ children }) => (
+        <IntlTestProvider locale="en-US" messages={en}>
+          {children}
+        </IntlTestProvider>
+      ),
+    });
+    expect(screen.getByText('SOUTH AMERICA')).toBeTruthy();
+    expect(screen.getByText('Mis volcanes')).toBeTruthy();
+    expect(screen.queryByText('SUDAMÉRICA')).toBeNull();
   });
 });

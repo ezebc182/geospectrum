@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useWallLabel } from '@/lib/wall-labels';
 import useSWR from 'swr';
 import { seismicAPI } from '@/lib/api';
 import { ApiStatusError } from '@/lib/auth';
@@ -44,6 +45,7 @@ const STRIP_HEIGHT = 32;
 
 export function WallView() {
   const t = useTranslations('charts.spectrogramsPage.wall');
+  const wallLabel = useWallLabel();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -157,7 +159,7 @@ export function WallView() {
   }
 
   const labels = wall.layout.columns.map(
-    (column, i) => column.groups[0]?.title ?? t('column', { number: i + 1 })
+    (column, i) => (column.groups[0] ? wallLabel(column.groups[0].title) : t('column', { number: i + 1 }))
   );
   const column = Math.min(activeColumn, Math.max(0, labels.length - 1));
 

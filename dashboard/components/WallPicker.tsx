@@ -2,6 +2,7 @@
 
 import { Check, ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useWallLabel } from '@/lib/wall-labels';
 import {
   ResponsiveMenu,
   ResponsiveMenuContent,
@@ -28,9 +29,10 @@ interface WallPickerProps {
 export function WallPicker({ walls, templates, selectedId, selectedName, globalName, onSelect }: WallPickerProps) {
   const regionTemplates = (templates ?? []).filter((tpl) => tpl.id !== GLOBAL_WALL_ID);
   const t = useTranslations('charts.spectrogramsPage.wall');
+  const wallLabel = useWallLabel();
   const item = (id: string, name: string) => (
     <ResponsiveMenuItem key={id} onSelect={() => onSelect(id)}>
-      <span className="truncate">{name}</span>
+      <span className="truncate">{wallLabel(name)}</span>
       {id === selectedId && <Check className="ml-auto" aria-hidden="true" />}
     </ResponsiveMenuItem>
   );
@@ -39,7 +41,7 @@ export function WallPicker({ walls, templates, selectedId, selectedName, globalN
     <ResponsiveMenu title={t('pickWall')}>
       <ResponsiveMenuTrigger className="flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground">
         <span className="sr-only">{t('pickWall')}: </span>
-        <span className="truncate">{selectedName}</span>
+        <span className="truncate">{wallLabel(selectedName)}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </ResponsiveMenuTrigger>
       <ResponsiveMenuContent align="start">
