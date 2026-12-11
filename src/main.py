@@ -393,6 +393,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # Muros SPECTRONET guardados (PR-W2). Mismo patrón de pool prestado.
     app.state.wall_service = WallService(db_pool)
+    # Fallos de /walls/shared/{token} por usuario (F8 de espectrogramas-muro-editor)
+    app.state.wall_share_limiter = Login2FAAttemptLimiter(
+        totp_login_attempt_redis,
+        key_prefix="wall_share_misses",
+        max_attempts=20,
+        ttl_seconds=3600,
+    )
 
     # Picks de señal (Fase 5 de analiticas-profesionales-senal). Mismo patrón.
     app.state.signal_pick_service = SignalPickService(db_pool)

@@ -109,3 +109,33 @@ export async function deleteWall(id: string): Promise<boolean> {
   }
   return true;
 }
+
+/** Activa el enlace compartido o lo ROTA si ya existía (el anterior deja de
+ * servir). Único lugar donde viaja el token. null = sin sesión. */
+export async function shareWall(id: string): Promise<{ token: string } | null> {
+  return request<{ token: string }>(`/walls/${id}/share`, { method: 'POST' });
+}
+
+/** Revoca el enlace. `false` = sin sesión (no se revocó nada). */
+export async function unshareWall(id: string): Promise<boolean> {
+  const response = await fetch(`${API_BASE_URL}/walls/${id}/share`, {
+    method: 'DELETE',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (response.status === 401) return false;
+  if (!response.ok) throw new ApiStatusError(response.status, `API Error: ${response.status}`);
+  return true;
+}
+
+/** Muro compartido: solo `{name, layout}`. 404 genérico y 429 llegan como
+ * ApiStatusError para que la UI los distinga. null = sin sesión. */
+export async function getSharedWall(token: string): Promise<{ name: string; layout: WallLayout } | null> {
+  return request(`/walls/shared/${encodeURIComponent(token)}`);
+}
+
+/** URL de la página del enlace: el token va en el FRAGMENTO, que no viaja al
+ * servidor (logs de Vercel) ni en `Referer` (decisión 8.1). */
+export function sharedWallUrl(origin: string, token: string): string {
+  return `${origin}/spectrograms/shared#${token}`;
+}

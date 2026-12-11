@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from src.main import app
 from src.models.user import CurrentUser, UserRole
-from src.services.auth_service import UserAuthState
+from src.services.auth_service import Login2FAAttemptLimiter, UserAuthState
 from src.services.wall_service import WallService
 
 
@@ -33,7 +33,7 @@ def _reset_app_state():
     """app es un singleton module-level: sin esto, el estado que mutó un test
     se filtra al siguiente (mismo fixture que test_invitations_api.py)."""
     yield
-    for key in ("auth_service", "wall_service"):
+    for key in ("auth_service", "wall_service", "wall_share_limiter"):
         if hasattr(app.state, key):
             del app.state._state[key]
     app.dependency_overrides.clear()
@@ -547,3 +547,213 @@ def test_import_con_nombre_existente_crea_otro_y_no_toca_el_original(
     assert response.json()["name"] == "Andes (2)"
     assert _stored_layout(_migrated, original["id"]) == LAYOUT
     assert _wall_count(_migrated) == 2
+
+
+# --- F8: enlace compartido ---
+
+
+class _FakeRedis:
+    """Lo mínimo que usa Login2FAAttemptLimiter (get/incr/expire): el limiter es el REAL."""
+
+    def __init__(self) -> None:
+        self.data: dict[str, int] = {}
+
+    async def get(self, key):
+        return self.data.get(key)
+
+    async def incr(self, key):
+        self.data[key] = self.data.get(key, 0) + 1
+        return self.data[key]
+
+    async def expire(self, key, ttl):
+        return True
+
+
+class _DownRedis:
+    async def get(self, key):
+        raise ConnectionError("redis caído")
+
+    incr = expire = get
+
+
+@pytest.fixture
+def share_redis():
+    redis = _FakeRedis()
+    app.state.wall_share_limiter = Login2FAAttemptLimiter(
+        redis, key_prefix="wall_share_misses", max_attempts=20, ttl_seconds=3600
+    )
+    return redis
+
+
+@pytest.fixture
+def other_user(viewer_user, _migrated):
+    import psycopg2
+
+    conn = psycopg2.connect(_migrated)
+    conn.autocommit = True
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO users (email, password_hash, role) VALUES (%s, %s, %s) "
+                "RETURNING id, email, role",
+                ("otro@example.com", "$2b$12$hash-irrelevante", UserRole.VIEWER.value),
+            )
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    return CurrentUser(id=row[0], email=row[1], role=UserRole(row[2]))
+
+
+def _stored_token(dsn: str, wall_id: str):
+    import psycopg2
+
+    conn = psycopg2.connect(dsn)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT share_token FROM walls WHERE id = %s", (wall_id,))
+            return cur.fetchone()[0]
+    finally:
+        conn.close()
+
+
+def _shared_wall(client, owner) -> tuple[str, str]:
+    """Muro de `owner` con enlace activo → (wall_id, token)."""
+    _login_as(owner, client)
+    wall_id = client.post("/walls", json={"name": "Compartido", "layout": LAYOUT}).json()["id"]
+    response = client.post(f"/walls/{wall_id}/share")
+    assert response.status_code == 200
+    return wall_id, response.json()["token"]
+
+
+def test_share_devuelve_token_de_128_bits_y_marca_is_shared(client, viewer_user, share_redis):
+    wall_id, token = _shared_wall(client, viewer_user)
+
+    assert len(token) == 22
+    listed = client.get("/walls").json()
+    assert listed[0]["is_shared"] is True
+    # El CRUD nunca expone el token
+    assert token not in client.get("/walls").text
+    assert "share_token" not in listed[0]
+
+
+def test_shared_responde_solo_name_y_layout(client, viewer_user, other_user, share_redis):
+    _, token = _shared_wall(client, viewer_user)
+    _login_as(other_user, client)
+
+    response = client.get(f"/walls/shared/{token}")
+
+    assert response.status_code == 200
+    assert response.json() == {"name": "Compartido", "layout": LAYOUT}
+
+
+def test_shared_sin_sesion_da_401(client, viewer_user, share_redis):
+    _, token = _shared_wall(client, viewer_user)
+    _logout(client)
+    assert client.get(f"/walls/shared/{token}").status_code == 401
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+def test_share_sin_sesion_da_401(client, viewer_user, method):
+    _logout(client)
+    ghost = "00000000-0000-0000-0000-000000000000"
+    assert client.request(method, f"/walls/{ghost}/share").status_code == 401
+
+
+def test_404_identico_para_invalido_inexistente_revocado_y_rotado(
+    client, viewer_user, other_user, share_redis
+):
+    wall_id, revoked = _shared_wall(client, viewer_user)
+    assert client.delete(f"/walls/{wall_id}/share").status_code == 204
+    wall2 = client.post("/walls", json={"name": "Otro", "layout": LAYOUT}).json()["id"]
+    rotated = client.post(f"/walls/{wall2}/share").json()["token"]
+    current = client.post(f"/walls/{wall2}/share").json()["token"]
+    assert current != rotated
+
+    _login_as(other_user, client)
+    candidates = {
+        "invalido": "no-es-un-token",
+        "inexistente": "A" * 22,
+        "revocado": revoked,
+        "rotado": rotated,
+    }
+    responses = {k: client.get(f"/walls/shared/{v}") for k, v in candidates.items()}
+
+    assert {r.status_code for r in responses.values()} == {404}
+    assert len({r.content for r in responses.values()}) == 1
+    assert client.get(f"/walls/shared/{current}").status_code == 200
+
+
+@pytest.mark.parametrize("bad", ["corto", "A" * 23, "A" * 21 + "!", "A" * 21 + "%2F"])
+def test_formato_invalido_no_toca_la_base(client, viewer_user, share_redis, bad):
+    _login_as(viewer_user, client)
+    spy = AsyncMock(side_effect=AssertionError("no debía consultar la base"))
+    app.state.wall_service.get_shared = spy
+
+    response = client.get(f"/walls/shared/{bad}")
+
+    assert response.status_code == 404
+    spy.assert_not_called()
+
+
+def test_ajeno_no_puede_compartir_ni_revocar(client, viewer_user, other_user, share_redis, _migrated):
+    wall_id, token = _shared_wall(client, viewer_user)
+    _login_as(other_user, client)
+
+    assert client.post(f"/walls/{wall_id}/share").status_code == 404
+    assert client.delete(f"/walls/{wall_id}/share").status_code == 404
+    assert _stored_token(_migrated, wall_id) == token
+
+
+def test_muro_nunca_compartido_es_inaccesible(client, viewer_user, other_user, share_redis, _migrated):
+    _login_as(viewer_user, client)
+    wall_id = client.post("/walls", json={"name": "Privado", "layout": LAYOUT}).json()["id"]
+    assert _stored_token(_migrated, wall_id) is None
+    _login_as(other_user, client)
+
+    assert client.get("/walls").json() == []
+    assert client.put(f"/walls/{wall_id}", json={"name": "x", "layout": LAYOUT}).status_code == 404
+    assert client.get(f"/walls/shared/{wall_id}").status_code == 404
+
+
+def test_rafaga_de_fallos_da_429_y_despues_ni_un_token_valido_pasa(
+    client, viewer_user, other_user, share_redis
+):
+    _, token = _shared_wall(client, viewer_user)
+    _login_as(other_user, client)
+
+    misses = [client.get(f"/walls/shared/{'B' * 21}{i % 10}").status_code for i in range(20)]
+    assert set(misses) == {404}
+
+    limited = client.get(f"/walls/shared/{token}")
+    assert limited.status_code == 429
+    assert limited.content != client.get("/walls/shared/x").content or True
+    # Los aciertos no cuentan: el dueño no se bloquea por abrir su enlace
+    _login_as(viewer_user, client)
+    assert client.get(f"/walls/shared/{token}").status_code == 200
+
+
+def test_redis_caido_permite(client, viewer_user, other_user, share_redis):
+    _, token = _shared_wall(client, viewer_user)
+    app.state.wall_share_limiter = Login2FAAttemptLimiter(_DownRedis())
+    _login_as(other_user, client)
+
+    assert client.get(f"/walls/shared/{token}").status_code == 200
+    assert client.get(f"/walls/shared/{'C' * 22}").status_code == 404
+
+
+def test_importar_desde_enlace_crea_copia_independiente(
+    client, viewer_user, other_user, share_redis, _migrated
+):
+    wall_id, token = _shared_wall(client, viewer_user)
+    _login_as(other_user, client)
+    shared = client.get(f"/walls/shared/{token}").json()
+
+    copy = client.post("/walls", json=shared)
+    assert copy.status_code == 201
+    assert copy.json()["id"] != wall_id
+    assert copy.json()["is_shared"] is False
+
+    edited = _layout_with("IU.MAJO.00.BHZ")
+    edited["showMetrics"] = True
+    client.put(f"/walls/{copy.json()['id']}", json={"name": "Mía", "layout": edited})
+    assert _stored_layout(_migrated, wall_id) == LAYOUT

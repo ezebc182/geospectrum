@@ -26,6 +26,7 @@ import { serializeWall } from '@/lib/wall-file';
 import { WALL_PARAM } from '@/lib/wall-selection';
 import { copyWallTemplate, createWall, deleteWall, getWallTemplates, listWalls, updateWall } from '@/lib/walls';
 import { ImportDialog } from './ImportDialog';
+import { ShareDialog } from './ShareDialog';
 import { WallActions } from './WallActions';
 import { WallBuilder, type CatalogItem } from './WallBuilder';
 
@@ -83,6 +84,7 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -172,7 +174,8 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
 
   // Plantilla del sistema elegida: solo lectura (los ids propios son UUID, nunca chocan).
   const template = walls?.some((w) => w.id === selectedId) ? undefined : templates?.find((w) => w.id === selectedId);
-  const savedName = walls?.find((w) => w.id === selectedId)?.name ?? '';
+  const ownWall = walls?.find((w) => w.id === selectedId);
+  const savedName = ownWall?.name ?? '';
   const onAutosaved = useCallback(
     (saved: Wall) => {
       // Sin revalidar: el editor ya tiene lo último y la lista solo refleja.
@@ -315,8 +318,22 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
         canExport={selectedId !== 'new' && loadedId === selectedId}
         onExport={handleExport}
         onImport={() => setImportOpen(true)}
+        onShare={() => setShareOpen(true)}
       />
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} onImported={handleImported} />
+      {ownWall && (
+        <ShareDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          wallId={ownWall.id}
+          isShared={ownWall.is_shared === true}
+          onSharedChange={(isShared) =>
+            void mutate((list) => list?.map((w) => (w.id === ownWall.id ? { ...w, is_shared: isShared } : w)), {
+              revalidate: false,
+            })
+          }
+        />
+      )}
 
       {noSession && <p className="text-sm text-amber-500">{t('needSession')}</p>}
 

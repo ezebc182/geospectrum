@@ -513,6 +513,40 @@
             "rejectedByServer": "El servidor rechazó el archivo: {detail}",
             "failed": "No se pudo importar el muro. Intente de nuevo."
           }
+        },
+        "share": "Compartir",
+        "shareDialog": {
+          "title": "Compartir muro",
+          "description": "Quien tenga el enlace y una cuenta puede ver este muro e importar una copia. No puede editar el suyo.",
+          "statusOff": "El enlace está desactivado.",
+          "statusOn": "El enlace está activo.",
+          "statusOnNoToken": "El enlace está activo. Por seguridad no se vuelve a mostrar: rótelo para obtener uno nuevo.",
+          "linkLabel": "Enlace para compartir",
+          "activate": "Activar enlace",
+          "copy": "Copiar",
+          "copied": "Copiado",
+          "rotate": "Rotar enlace",
+          "rotateHint": "Rotar invalida el enlace anterior.",
+          "revoke": "Revocar enlace",
+          "close": "Cerrar",
+          "needSession": "Inicie sesión para compartir muros.",
+          "failed": "No se pudo actualizar el enlace. Intente de nuevo."
+        },
+        "sharedPage": {
+          "title": "Muro compartido",
+          "loading": "Abriendo el enlace…",
+          "notFound": "Este enlace no existe o ya no está disponible.",
+          "tooManyAttempts": "Demasiados intentos con enlaces inválidos. Intente de nuevo más tarde.",
+          "failed": "No se pudo abrir el enlace. Intente de nuevo.",
+          "channels": "{count, plural, one {# canal} other {# canales}}",
+          "import": "Importar copia",
+          "importConfirmTitle": "¿Importar una copia de «{name}»?",
+          "importConfirmBody": "Se crea un muro propio e independiente: los cambios del autor no lo afectan.",
+          "importConfirm": "Importar",
+          "cancel": "Cancelar",
+          "nameConflict": "Ya tiene un muro llamado «{name}». Renómbrelo y vuelva a intentar.",
+          "rejected": "El servidor rechazó el muro: {detail}",
+          "needSession": "Inicie sesión para importar el muro."
         }
       }
     }

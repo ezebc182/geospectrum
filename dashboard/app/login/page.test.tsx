@@ -238,3 +238,41 @@ describe('LoginPage — lista de espera', () => {
     expect(mockedSignupBeta).not.toHaveBeenCalled();
   });
 });
+
+describe('LoginPage — vuelta al enlace compartido (F8)', () => {
+  const TOKEN = 'AbCdEfGhIjKlMnOpQrSt_-';
+  const original = window.location;
+
+  function fakeLocation(hash: string) {
+    const loc = { hash, href: `http://localhost/login?resume=shared-wall${hash}` };
+    Object.defineProperty(window, 'location', { configurable: true, value: loc });
+    return loc;
+  }
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', { configurable: true, value: original });
+    searchParams.delete('resume');
+    sessionStorage.clear();
+  });
+
+  it('el fragmento que arrastró el redirect sobrevive al login y vuelve al enlace', async () => {
+    searchParams.set('resume', 'shared-wall');
+    const loc = fakeLocation(`#${TOKEN}`);
+    mockedLogin.mockResolvedValue({ requiresTwoFactor: false } as Awaited<ReturnType<typeof login>>);
+    renderPage();
+
+    submitCredentials('qa@example.com', 'correcta');
+
+    await waitFor(() => expect(loc.href).toBe(`/spectrograms/shared#${TOKEN}`));
+  });
+
+  it('sin enlace pendiente el login sigue yendo a /', async () => {
+    const loc = fakeLocation('');
+    mockedLogin.mockResolvedValue({ requiresTwoFactor: false } as Awaited<ReturnType<typeof login>>);
+    renderPage();
+
+    submitCredentials('qa@example.com', 'correcta');
+
+    await waitFor(() => expect(loc.href).toBe('/'));
+  });
+});

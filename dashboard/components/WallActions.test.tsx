@@ -11,6 +11,7 @@ const handlers = {
   onDelete: vi.fn(),
   onExport: vi.fn(),
   onImport: vi.fn(),
+  onShare: vi.fn(),
 };
 
 function renderActions(canEdit = true, canExport = true) {
@@ -20,6 +21,21 @@ function renderActions(canEdit = true, canExport = true) {
     </NextIntlClientProvider>
   );
 }
+
+describe('Compartir (F8)', () => {
+  afterEach(cleanup);
+
+  it('muro propio: la hoja ofrece Compartir y llama a su handler', () => {
+    renderActions();
+    fireEvent.click(sheetAction('Compartir'));
+    expect(handlers.onShare).toHaveBeenCalledTimes(1);
+  });
+
+  it('plantilla o "nuevo" (sin canEdit): no hay Compartir', () => {
+    renderActions(false, true);
+    expect(screen.queryByRole('button', { name: 'Compartir' })).toBeNull();
+  });
+});
 
 describe('Exportar / Importar (F7)', () => {
   afterEach(cleanup);

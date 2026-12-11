@@ -513,6 +513,40 @@
             "rejectedByServer": "The server rejected the file: {detail}",
             "failed": "Could not import the wall. Please try again."
           }
+        },
+        "share": "Share",
+        "shareDialog": {
+          "title": "Share wall",
+          "description": "Anyone with the link and an account can view this wall and import a copy. They cannot edit yours.",
+          "statusOff": "The link is off.",
+          "statusOn": "The link is active.",
+          "statusOnNoToken": "The link is active. For security it is not shown again: rotate it to get a new one.",
+          "linkLabel": "Share link",
+          "activate": "Turn on link",
+          "copy": "Copy",
+          "copied": "Copied",
+          "rotate": "Rotate link",
+          "rotateHint": "Rotating invalidates the previous link.",
+          "revoke": "Revoke link",
+          "close": "Close",
+          "needSession": "Sign in to share walls.",
+          "failed": "Could not update the link. Please try again."
+        },
+        "sharedPage": {
+          "title": "Shared wall",
+          "loading": "Opening the link…",
+          "notFound": "This link does not exist or is no longer available.",
+          "tooManyAttempts": "Too many attempts with invalid links. Please try again later.",
+          "failed": "Could not open the link. Please try again.",
+          "channels": "{count, plural, one {# channel} other {# channels}}",
+          "import": "Import copy",
+          "importConfirmTitle": "Import a copy of “{name}”?",
+          "importConfirmBody": "A wall of your own is created, independent of the original: the author's changes won't affect it.",
+          "importConfirm": "Import",
+          "cancel": "Cancel",
+          "nameConflict": "You already have a wall named “{name}”. Rename it and try again.",
+          "rejected": "The server rejected the wall: {detail}",
+          "needSession": "Sign in to import the wall."
         }
       }
     }

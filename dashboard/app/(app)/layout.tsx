@@ -6,6 +6,7 @@ import { LocaleSync } from '@/components/LocaleSync';
 import { MobileTabBar } from '@/components/MobileTabBar';
 import { NotificationBell } from '@/components/NotificationBell';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
+import { ResumePendingSharedWall } from '@/components/ResumePendingSharedWall';
 import { SupportBanner } from '@/components/SupportBanner';
 import { UserMenu } from '@/components/UserMenu';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
@@ -27,6 +28,7 @@ export default function AppShellLayout({
       {/* Reconciliación users.locale → cookie en dispositivos sin cookie
           (Decision 3): corre una vez al hidratar la sesión, no renderiza. */}
       <LocaleSync />
+      <ResumePendingSharedWall />
       <AppSidebar />
       <SidebarInset>
         {/* Presupuesto de 360 px (D2): el grupo izquierdo se encoge (el nombre
