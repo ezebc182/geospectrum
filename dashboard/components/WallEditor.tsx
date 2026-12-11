@@ -23,6 +23,7 @@ import { useWallAutosave } from '@/hooks/use-wall-autosave';
 import type { Wall, WallLayout } from '@/lib/types';
 import { createEmptyLayout, stripGroupKeys, withGroupKeys } from '@/lib/wall-editor';
 import { serializeWall } from '@/lib/wall-file';
+import { useWallLabel } from '@/lib/wall-labels';
 import { WALL_PARAM } from '@/lib/wall-selection';
 import { copyWallTemplate, createWall, deleteWall, getWallTemplates, listWalls, updateWall } from '@/lib/walls';
 import { ImportDialog } from './ImportDialog';
@@ -47,6 +48,7 @@ interface PendingDuplicate {
 export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
   const { notify } = useToast();
   const t = useTranslations('charts.spectrogramsPage.wall');
+  const wallLabel = useWallLabel();
   const { data: walls, mutate } = useSWR('walls-list', () => listWalls(), {
     revalidateOnFocus: false,
   });
@@ -251,7 +253,7 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
     // (spec §2: "duplicar un muro existente (incluido duplicar el default)")
     const source = selectedId === 'new' ? globalWall : (walls?.find((w) => w.id === selectedId) ?? template);
     if (!source) return;
-    setPendingDuplicate({ name: `${source.name} (copia)`, layout: source.layout });
+    setPendingDuplicate({ name: t('copyOf', { name: wallLabel(source.name) }), layout: source.layout });
     setSelectedId('new');
   };
 
@@ -303,7 +305,7 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
             className={`min-h-11 max-w-full truncate rounded border px-3 text-sm ${selectedId === wall.id ? 'border-teal-500' : 'border-border'}`}
             onClick={() => setSelectedId(wall.id)}
           >
-            {wall.name}
+            {wallLabel(wall.name)}
           </button>
         ))}
       </div>
@@ -402,10 +404,10 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
 
       {template ? (
         // Solo lectura: lista estática, sin DnD ni WebSockets (también en el teléfono).
-        <ul className="space-y-2 text-sm" aria-label={template.name}>
+        <ul className="space-y-2 text-sm" aria-label={wallLabel(template.name)}>
           {template.layout.columns.flatMap((column) => column.groups).map((group, i) => (
             <li key={`${group.title}-${i}`}>
-              <span className="font-semibold">{group.title}</span>
+              <span className="font-semibold">{wallLabel(group.title)}</span>
               <span className="text-muted-foreground"> · {group.channels.map((c) => c.label).join(', ')}</span>
             </li>
           ))}
