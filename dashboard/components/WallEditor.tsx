@@ -359,7 +359,7 @@ export function WallEditor({ initialWallId }: { initialWallId?: string } = {}) {
           className="min-h-11 w-full rounded border border-border bg-background px-2 py-1 text-base sm:w-56 sm:text-sm"
           aria-label={t('name')}
           placeholder={t('namePlaceholder')}
-          value={name}
+          value={template ? wallLabel(name) : name}
           readOnly={Boolean(template)}
           maxLength={120}
           onChange={(e) => setName(e.target.value)}
