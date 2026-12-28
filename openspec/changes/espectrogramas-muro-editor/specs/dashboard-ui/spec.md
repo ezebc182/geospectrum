@@ -105,7 +105,7 @@ La pestaña Muro MUST permitir elegir entre Global, plantillas y muros propios: 
 
 ### Requirement: Migración de Tarjetas al muro "Mis estaciones" (F4)
 
-Al primer ingreso con sesión en un navegador que tenga tarjetas guardadas (`spectrograms.selectedCities.v1`) y sin marca de migración, el sistema MUST crear un muro propio "Mis estaciones" con **solo las tarjetas que tienen canal vivo** (un grupo por ciudad, con su canal primario). Tarjetas sin canal vivo y lugares geocodificados libres MUST NOT migrarse y MUST listarse al usuario en un aviso visible. La migración MUST ser idempotente (marca en `localStorage`); ante nombre tomado MUST usar sufijo sin pisar un muro existente. El `localStorage` de tarjetas MUST NOT borrarse.
+Al primer ingreso con sesión en un navegador que tenga tarjetas guardadas (`spectrograms.selectedCities.v1`) y sin marca de migración, el sistema MUST crear un muro propio "Mis estaciones" con **solo las tarjetas que tienen canal vivo** (un grupo por ciudad, con su canal primario). Tarjetas sin canal vivo y lugares geocodificados libres MUST NOT migrarse y MUST listarse al usuario en un aviso visible. La migración MUST ser idempotente (marca en `localStorage`); ante nombre tomado MUST usar sufijo sin pisar un muro existente. El `localStorage` de tarjetas MUST NOT borrarse. Si NINGÚN canal está vivo (ingesta caída), MUST migrar con la estación primaria de cada ciudad en vez de esperar en silencio.
 
 #### Scenario: Migración con pérdidas reportadas
 

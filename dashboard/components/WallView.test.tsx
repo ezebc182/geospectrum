@@ -21,7 +21,7 @@ const { searchParamsMock, routerMock, wallsMock, apiMock } = vi.hoisted(() => ({
   searchParamsMock: { current: new URLSearchParams('tab=wall') },
   routerMock: { replace: vi.fn() },
   wallsMock: { listWalls: vi.fn(), createWall: vi.fn() },
-  apiMock: { getGlobalWall: vi.fn(), getLiveChannels: vi.fn() },
+  apiMock: { getGlobalWall: vi.fn(), getLiveChannels: vi.fn(), getStationCatalog: vi.fn() },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -299,12 +299,25 @@ describe('WallView — migración de tarjetas', () => {
     expect(wallsMock.createWall).not.toHaveBeenCalled();
   });
 
-  it('backend sin canales vivos → no crea muro NI marca (reintenta cuando vuelvan los datos)', async () => {
-    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify(HIGH_RISK_SEISMIC_CITIES.slice(0, 3)));
+  it('ingesta caída (ningún canal vivo) → migra igual con la estación primaria de cada ciudad', async () => {
+    window.localStorage.setItem(CARDS_STORAGE_KEY, JSON.stringify([card('santiago', 'Santiago')]));
     apiMock.getLiveChannels.mockResolvedValue([]);
+    apiMock.getStationCatalog.mockResolvedValue([
+      { city_id: 'santiago', channel: 'C1.MT05..BHZ', is_primary: true },
+      { city_id: 'santiago', channel: 'C1.MT14..BHZ', is_primary: false },
+    ]);
     renderView();
-    await waitFor(() => expect(apiMock.getLiveChannels).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 50));
+    await waitFor(() => expect(marker()).not.toBeNull());
+    const { layout } = wallsMock.createWall.mock.calls[0][0];
+    expect(layout.columns[0].groups[0].channels).toEqual([{ channel: 'C1.MT05..BHZ', label: 'Santiago' }]);
+    await waitFor(async () => expect((await shownWall()).dataset.wallId).toBe('mis'));
+  });
+
+  it('sin canales vivos ni catálogo → aviso de error y SIN marca', async () => {
+    apiMock.getLiveChannels.mockResolvedValue([]);
+    apiMock.getStationCatalog.mockResolvedValue([]);
+    renderView();
+    expect(await screen.findByText(/próximo ingreso/)).toBeTruthy();
     expect(wallsMock.createWall).not.toHaveBeenCalled();
     expect(marker()).toBeNull();
   });
