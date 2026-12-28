@@ -100,9 +100,11 @@ export function WallView() {
     }
     void (async () => {
       try {
-        const live = await seismicAPI.getLiveChannels();
-        // Backend sin canales vivos (ingestor caído): sin marca, se reintenta en el próximo ingreso.
-        if (live.length === 0) return;
+        let live: { city_id: string; channel: string }[] = await seismicAPI.getLiveChannels();
+        // Ingesta caída: se usa la estación primaria de cada ciudad; esperar datos escondía las tarjetas sin aviso.
+        if (live.length === 0) live = (await seismicAPI.getStationCatalog()).filter((s) => s.is_primary);
+        // Catálogo vacío = respuesta rota: sin marca, para no dar por perdidas las tarjetas.
+        if (live.length === 0) throw new Error('empty catalog');
         const plan = planCardsMigration(cities, new Map(live.map((c) => [c.city_id, c.channel])));
         if (plan.migrated.length === 0) {
           markMigrated(null);
