@@ -326,6 +326,11 @@
       "billboardNext": "Siguiente panel",
       "billboardPrev": "Panel anterior",
       "billboardWallTitle": "Muro de espectrogramas",
+      "slides": {
+        "activity": "Actividad global · M≥3 · 24 h",
+        "seismicity": "Sismicidad · {area} · 30 días",
+        "signal": "Señal · {wall} · 24 h"
+      },
       "focus": {
         "label": "Foco",
         "random": "Aleatorio",

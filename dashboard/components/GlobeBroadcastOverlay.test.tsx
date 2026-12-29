@@ -9,7 +9,7 @@ import { globePointId } from '@/lib/globe-data';
 import { AREA_CHANGED_EVENT } from '@/lib/area-events';
 import { GlobeBroadcastOverlay, fitGlobeAltitude, type GlobeBroadcastOverlayProps } from './GlobeBroadcastOverlay';
 
-const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getWallTemplatesMock, getActiveAreaMock } =
+const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getWallTemplatesMock, getActiveAreaMock, getStationRsamMock, getTremorMock } =
   vi.hoisted(() => ({
     searchEventsMock: vi.fn(),
     getLiveChannelsMock: vi.fn(),
@@ -17,13 +17,22 @@ const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock,
     listWallsMock: vi.fn(),
     getWallTemplatesMock: vi.fn(),
     getActiveAreaMock: vi.fn(),
+    getStationRsamMock: vi.fn((_channel: string) => new Promise(() => {})),
+    getTremorMock: vi.fn((_channel: string) => new Promise(() => {})),
   }));
 vi.mock('@/lib/api', () => ({
   seismicAPI: {
     searchEvents: searchEventsMock,
     getLiveChannels: getLiveChannelsMock,
     getGlobalWall: getGlobalWallMock,
+    getStationRsam: getStationRsamMock,
   },
+}));
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics')>()),
+  getBValue: () => new Promise(() => {}),
+  getHypocenters: () => new Promise(() => {}),
+  getTremor: getTremorMock,
 }));
 vi.mock('@/lib/walls', () => ({
   listWalls: listWallsMock,
@@ -113,6 +122,16 @@ function renderOverlay(props?: Partial<GlobeBroadcastOverlayProps>) {
 // jsdom no implementa scrollIntoView: el useEffect que resalta la fila
 // enfocada lo llama al montar/actualizar, y sin el stub el test explota.
 Element.prototype.scrollIntoView = vi.fn();
+
+// Recharts lo instancia al montar los gráficos de la cartelera; jsdom no lo trae.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
 
 afterEach(() => {
   cleanup();
@@ -458,7 +477,37 @@ describe('cartelera (billboard)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Modo cartelera' }));
     fireEvent.click(screen.getByRole('button', { name: 'Panel anterior' }));
+    expect(await screen.findByTestId('billboard-signal')).toBeTruthy();
+  });
+
+  it('recorre los slides y le pasa a la señal los canales del muro elegido, sin desmontarla al rotar', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    getGlobalWallMock.mockResolvedValue({
+      id: 'global',
+      name: 'Global',
+      layout: {
+        columns: [{ groups: [{ title: 'G', channels: ['A', 'B', 'C', 'D', 'E'].map((c) => ({ channel: c, label: c })) }] }],
+        showMetrics: false,
+      },
+    });
+    renderOverlay();
+    fireEvent.click(screen.getByRole('button', { name: 'Modo cartelera' }));
+    const siguiente = () => fireEvent.click(screen.getByRole('button', { name: 'Siguiente panel' }));
+
+    siguiente();
     expect(screen.getByTestId('billboard-analytics')).toBeTruthy();
+    siguiente();
+    expect(await screen.findByTestId('billboard-seismicity')).toBeTruthy();
+    siguiente();
+    const signal = await screen.findByTestId('billboard-signal');
+    // Tope de 4 canales: cada uno es un pedido FDSN de segundos.
+    await waitFor(() => expect(getStationRsamMock.mock.calls.map(([c]) => c)).toEqual(['A', 'B', 'C', 'D']));
+    expect(getTremorMock.mock.calls.map(([c]) => c)).toEqual(['A']);
+
+    siguiente();
+    expect(screen.getByTestId('billboard-signal')).toBe(signal);
+    expect(signal.classList.contains('hidden')).toBe(true);
+    expect(getStationRsamMock).toHaveBeenCalledTimes(4);
   });
 
   it('Escape con la cartelera abierta cierra la cartelera, no la transmisión', async () => {
