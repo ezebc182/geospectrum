@@ -39,6 +39,7 @@ import { LiveIndicator } from '@/components/LiveIndicator';
 import { LiveSpectrogramCanvas } from '@/components/LiveSpectrogramCanvas';
 import { useLiveEvents } from '@/hooks/use-live-events';
 import { SpectronetWall } from '@/components/SpectronetWall';
+import { BroadcastWallStrips } from '@/components/BroadcastWallStrips';
 import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
 import { getMagnitudeSeverity, formatMagnitude, formatDepth } from '@/lib/utils';
@@ -68,6 +69,27 @@ const SeismicGlobe = dynamic(
   }
 );
 
+// Recharts y Leaflet pesan: se bajan recién al abrir la cartelera.
+const chartLoading = () => <div className="flex-1" />;
+const MagnitudeTimeChart = dynamic(
+  () => import('@/components/MagnitudeTimeChart').then((m) => m.MagnitudeTimeChart),
+  { ssr: false }
+);
+const DepthDistributionChart = dynamic(
+  () => import('@/components/DepthDistributionChart').then((m) => m.DepthDistributionChart),
+  { ssr: false }
+);
+const SeismicitySlide = dynamic(
+  () => import('@/components/BroadcastSlides').then((m) => m.SeismicitySlide),
+  { ssr: false, loading: chartLoading }
+);
+const SignalSlide = dynamic(
+  () => import('@/components/BroadcastSlides').then((m) => m.SignalSlide),
+  { ssr: false }
+);
+
+const SLIDE_CARD = 'min-w-0 rounded-lg border border-border bg-card p-4 text-card-foreground';
+
 // Ventana y piso de magnitud de la vista (explícitos: los defaults del
 // backend coinciden HOY, pero el modo transmisión no debe depender de eso).
 const WINDOW_MINUTES = 24 * 60;
@@ -89,7 +111,7 @@ const FOCUS_STORAGE_KEY = 'globe.broadcast.focus.v1';
 // una pantalla publicitaria (pedido del usuario, 2026-08-20). El muro
 // muestra TODAS las estaciones vivas — acá vive la vista SpectroNet; el
 // stack lateral queda corto y sin scroll.
-const BILLBOARD_SLIDES = ['wall', 'analytics'] as const;
+const BILLBOARD_SLIDES = ['wall', 'analytics', 'seismicity', 'signal'] as const;
 type BillboardSlide = (typeof BILLBOARD_SLIDES)[number];
 const BILLBOARD_INTERVAL_MS = 30_000;
 
@@ -320,9 +342,6 @@ export function GlobeBroadcastOverlay({
   );
 
   const spectros = useMemo(() => {
-    if (userWallChannels) {
-      return userWallChannels.slice(0, SPECTRO_STRIPS).map((c) => ({ channel: c.channel, name: c.label }));
-    }
     const all = liveChannels ?? [];
     const chosen =
       spectroSelection === null
@@ -335,7 +354,7 @@ export function GlobeBroadcastOverlay({
       channel: c.channel,
       name: CITY_NAME_BY_ID.get(c.city_id) ?? c.city_id,
     }));
-  }, [liveChannels, spectroSelection, userWallChannels]);
+  }, [liveChannels, spectroSelection]);
 
   // El muro no recorta: todas las estaciones que live-channels garantiza
   // transmitiendo, una tira por ciudad.
@@ -346,6 +365,32 @@ export function GlobeBroadcastOverlay({
         name: CITY_NAME_BY_ID.get(c.city_id) ?? c.city_id,
       })),
     [liveChannels]
+  );
+
+  // Las mismas opciones en los dos selectores: el del panel (escritorio) y el
+  // del engranaje (en mobile el panel no existe).
+  const wallOptions = (
+    <>
+      <option value={GLOBAL_WALL_ID}>{t('wallSelector.global')}</option>
+      {regionTemplates.length > 0 && (
+        <optgroup label={t('wallSelector.templates')}>
+          {regionTemplates.map((tpl) => (
+            <option key={tpl.id} value={tpl.id}>
+              {tpl.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {userWalls && userWalls.length > 0 && (
+        <optgroup label={t('wallSelector.ownWalls')}>
+          {userWalls.map((wall) => (
+            <option key={wall.id} value={wall.id}>
+              {wall.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
   );
 
   const [billboard, setBillboard] = useState(false);
@@ -377,6 +422,18 @@ export function GlobeBroadcastOverlay({
   const [navEpoch, setNavEpoch] = useState(0);
   const slide: BillboardSlide =
     BILLBOARD_SLIDES[((slideIndex % BILLBOARD_SLIDES.length) + BILLBOARD_SLIDES.length) % BILLBOARD_SLIDES.length];
+  // El slide de señal se monta en la primera visita y queda montado.
+  const [signalVisited, setSignalVisited] = useState(false);
+  useEffect(() => {
+    if (!billboard) setSignalVisited(false);
+    else if (slide === 'signal') setSignalVisited(true);
+  }, [billboard, slide]);
+  const slideTitle = {
+    wall: t('billboardWallTitle'),
+    analytics: t('slides.activity'),
+    seismicity: t('slides.seismicity', { area: activeArea?.area.name ?? '—' }),
+    signal: t('slides.signal', { wall: activeWall?.name ?? '—' }),
+  }[slide];
   const openBillboard = () => {
     setSlideIndex(0);
     setBillboard(true);
@@ -748,27 +805,44 @@ export function GlobeBroadcastOverlay({
             debajo del pliegue en laptops y el scroll del aside no se ve en macOS. */}
         {/* Espectrogramas en vivo (estilo RaspberryShake): tiras que avanzan
             solas, de estaciones que live-channels garantiza transmitiendo. */}
-        {panels.spectrograms && spectros.length > 0 && (
+        {panels.spectrograms && (
           <section className="rounded-lg border border-border bg-background/85 p-3 backdrop-blur">
             <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t('spectrograms')}
             </h2>
-            <div data-testid="spectro-strips" className="space-y-1">
-              {spectros.map((s) => (
-                <LiveSpectrogramCanvas
-                  key={s.channel}
-                  channel={s.channel}
-                  label={s.name}
-                  width={SPECTRO_WIDTH}
-                  height={SPECTRO_HEIGHT}
-                  variant="strip"
-                />
-              ))}
-            </div>
+            <select
+              aria-label={t('wallSelector.choose')}
+              className="mb-2 w-full rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
+              value={activeWall?.id ?? GLOBAL_WALL_ID}
+              onChange={(e) => setWallId(e.target.value)}
+            >
+              {wallOptions}
+            </select>
+            {userWallChannels && activeWall ? (
+              <BroadcastWallStrips
+                key={activeWall.id}
+                layout={activeWall.layout}
+                width={SPECTRO_WIDTH}
+                height={SPECTRO_HEIGHT}
+              />
+            ) : (
+              <div data-testid="spectro-strips" className="space-y-1">
+                {spectros.map((s) => (
+                  <LiveSpectrogramCanvas
+                    key={s.channel}
+                    channel={s.channel}
+                    label={s.name}
+                    width={SPECTRO_WIDTH}
+                    height={SPECTRO_HEIGHT}
+                    variant="strip"
+                  />
+                ))}
+              </div>
+            )}
             {userWallChannels && userWallChannels.length > SPECTRO_STRIPS && (
               <button
                 type="button"
-                onClick={() => setBillboard(true)}
+                onClick={openBillboard}
                 className="mt-2 text-xs text-primary hover:underline"
               >
                 {t('wallSelector.showFull', { count: userWallChannels.length })}
@@ -1004,25 +1078,7 @@ export function GlobeBroadcastOverlay({
                   value={wallId}
                   onChange={(e) => setWallId(e.target.value)}
                 >
-                  <option value={GLOBAL_WALL_ID}>{t('wallSelector.global')}</option>
-                  {regionTemplates.length > 0 && (
-                    <optgroup label={t('wallSelector.templates')}>
-                      {regionTemplates.map((tpl) => (
-                        <option key={tpl.id} value={tpl.id}>
-                          {tpl.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {userWalls && userWalls.length > 0 && (
-                    <optgroup label={t('wallSelector.ownWalls')}>
-                      {userWalls.map((wall) => (
-                        <option key={wall.id} value={wall.id}>
-                          {wall.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
+                  {wallOptions}
                 </select>
               </div>
 
@@ -1061,14 +1117,13 @@ export function GlobeBroadcastOverlay({
       </div>
 
       {/* Cartelera: capa maximizada sobre el globo con fondo difuso, rota
-          sola entre el muro (todas las estaciones vivas) y las analíticas
-          en grande — pantalla publicitaria para dejar de fondo en el
-          stream. Sin scroll: el muro entra porque la grilla envuelve. */}
+          sola entre el muro, la actividad de 24 h, la sismicidad del área y
+          la señal del muro — para dejar de fondo en el stream. */}
       {billboard && (
         <div className="absolute inset-0 z-30 flex flex-col bg-background/70 backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
             <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-foreground">
-              {slide === 'wall' ? t('billboardWallTitle') : t('panelAnalytics')}
+              {slideTitle}
             </h2>
             <div className="flex items-center gap-1">
               <button
@@ -1134,9 +1189,11 @@ export function GlobeBroadcastOverlay({
           {slide === 'analytics' && (
             <div
               data-testid="billboard-analytics"
-              className="mx-auto grid w-full max-w-4xl flex-1 content-center gap-8 overflow-hidden p-8 md:grid-cols-2"
+              className="mx-auto grid w-full max-w-7xl flex-1 content-start gap-4 overflow-y-auto p-4 md:grid-cols-2"
             >
-              <section>
+              <MagnitudeTimeChart className={SLIDE_CARD} eventos={eventos ?? []} />
+              <DepthDistributionChart className={SLIDE_CARD} eventos={eventos ?? []} />
+              <section className={SLIDE_CARD}>
                 <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {t('topRegions')}
                 </h3>
@@ -1157,7 +1214,7 @@ export function GlobeBroadcastOverlay({
                   ))}
                 </ul>
               </section>
-              <section>
+              <section className={SLIDE_CARD}>
                 <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {t('hourlyActivity')}
                 </h3>
@@ -1177,6 +1234,11 @@ export function GlobeBroadcastOverlay({
                 </div>
               </section>
             </div>
+          )}
+
+          {slide === 'seismicity' && <SeismicitySlide area={activeArea?.area} />}
+          {(slide === 'signal' || signalVisited) && (
+            <SignalSlide channels={wallChannels} hidden={slide !== 'signal'} />
           )}
         </div>
       )}

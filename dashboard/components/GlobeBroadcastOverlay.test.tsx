@@ -9,7 +9,7 @@ import { globePointId } from '@/lib/globe-data';
 import { AREA_CHANGED_EVENT } from '@/lib/area-events';
 import { GlobeBroadcastOverlay, fitGlobeAltitude, type GlobeBroadcastOverlayProps } from './GlobeBroadcastOverlay';
 
-const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getWallTemplatesMock, getActiveAreaMock } =
+const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock, getWallTemplatesMock, getActiveAreaMock, getStationRsamMock, getTremorMock } =
   vi.hoisted(() => ({
     searchEventsMock: vi.fn(),
     getLiveChannelsMock: vi.fn(),
@@ -17,13 +17,22 @@ const { searchEventsMock, getLiveChannelsMock, getGlobalWallMock, listWallsMock,
     listWallsMock: vi.fn(),
     getWallTemplatesMock: vi.fn(),
     getActiveAreaMock: vi.fn(),
+    getStationRsamMock: vi.fn((_channel: string) => new Promise(() => {})),
+    getTremorMock: vi.fn((_channel: string) => new Promise(() => {})),
   }));
 vi.mock('@/lib/api', () => ({
   seismicAPI: {
     searchEvents: searchEventsMock,
     getLiveChannels: getLiveChannelsMock,
     getGlobalWall: getGlobalWallMock,
+    getStationRsam: getStationRsamMock,
   },
+}));
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics')>()),
+  getBValue: () => new Promise(() => {}),
+  getHypocenters: () => new Promise(() => {}),
+  getTremor: getTremorMock,
 }));
 vi.mock('@/lib/walls', () => ({
   listWalls: listWallsMock,
@@ -113,6 +122,16 @@ function renderOverlay(props?: Partial<GlobeBroadcastOverlayProps>) {
 // jsdom no implementa scrollIntoView: el useEffect que resalta la fila
 // enfocada lo llama al montar/actualizar, y sin el stub el test explota.
 Element.prototype.scrollIntoView = vi.fn();
+
+// Recharts lo instancia al montar los gráficos de la cartelera; jsdom no lo trae.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
 
 afterEach(() => {
   cleanup();
@@ -458,7 +477,37 @@ describe('cartelera (billboard)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Modo cartelera' }));
     fireEvent.click(screen.getByRole('button', { name: 'Panel anterior' }));
+    expect(await screen.findByTestId('billboard-signal')).toBeTruthy();
+  });
+
+  it('recorre los slides y le pasa a la señal los canales del muro elegido, sin desmontarla al rotar', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    getGlobalWallMock.mockResolvedValue({
+      id: 'global',
+      name: 'Global',
+      layout: {
+        columns: [{ groups: [{ title: 'G', channels: ['A', 'B', 'C', 'D', 'E'].map((c) => ({ channel: c, label: c })) }] }],
+        showMetrics: false,
+      },
+    });
+    renderOverlay();
+    fireEvent.click(screen.getByRole('button', { name: 'Modo cartelera' }));
+    const siguiente = () => fireEvent.click(screen.getByRole('button', { name: 'Siguiente panel' }));
+
+    siguiente();
     expect(screen.getByTestId('billboard-analytics')).toBeTruthy();
+    siguiente();
+    expect(await screen.findByTestId('billboard-seismicity')).toBeTruthy();
+    siguiente();
+    const signal = await screen.findByTestId('billboard-signal');
+    // Tope de 4 canales: cada uno es un pedido FDSN de segundos.
+    await waitFor(() => expect(getStationRsamMock.mock.calls.map(([c]) => c)).toEqual(['A', 'B', 'C', 'D']));
+    expect(getTremorMock.mock.calls.map(([c]) => c)).toEqual(['A']);
+
+    siguiente();
+    expect(screen.getByTestId('billboard-signal')).toBe(signal);
+    expect(signal.classList.contains('hidden')).toBe(true);
+    expect(getStationRsamMock).toHaveBeenCalledTimes(4);
   });
 
   it('Escape con la cartelera abierta cierra la cartelera, no la transmisión', async () => {
@@ -499,7 +548,8 @@ describe('selector de muro', () => {
     window.history.replaceState(null, '', '?wall=w1');
     renderOverlay();
     fireEvent.click(await screen.findByRole('button', { name: 'Modo cartelera' }));
-    await waitFor(() => expect(screen.getByText('MI GRUPO')).toBeTruthy());
+    const muro = screen.getByTestId('billboard-wall');
+    await waitFor(() => expect(within(muro).getByText('MI GRUPO')).toBeTruthy());
     window.history.replaceState(null, '', '/');
   });
 
@@ -571,6 +621,52 @@ describe('selector de muro', () => {
     );
     expect(screen.getByText('Las estaciones del panel salen del muro elegido.')).toBeTruthy();
     window.history.replaceState(null, '', '/');
+  });
+});
+
+describe('panel del globo con el muro elegido', () => {
+  const canales = (prefijo: string, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ channel: `XX.${prefijo}${i}..HHZ`, label: `${prefijo} ${i}` }));
+  const muro = (id: string, name: string, columns: unknown[]) => ({
+    id,
+    name,
+    layout: { columns, showMetrics: false },
+    created_at: '',
+    updated_at: '',
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('se elige desde el panel, sin abrir el engranaje, y muestra todos los canales por grupo', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    listWallsMock.mockResolvedValue([
+      muro('w1', 'Andes', [
+        { groups: [{ title: 'NORTE', channels: canales('Norte', 6) }] },
+        { groups: [{ title: 'SUR', channels: canales('Sur', 5) }] },
+      ]),
+    ]);
+    renderOverlay();
+    const select = await screen.findByRole('combobox', { name: 'Elegir muro del panel' });
+    await within(select).findByRole('option', { name: 'Andes' });
+    fireEvent.change(select, { target: { value: 'w1' } });
+
+    const strips = screen.getByTestId('spectro-strips');
+    expect(within(strips).getByText('NORTE')).toBeTruthy();
+    expect(within(strips).getByText('SUR')).toBeTruthy();
+    // 11 canales: antes se cortaba en 8.
+    expect(within(strips).getAllByText(/^(Norte|Sur) \d$/)).toHaveLength(11);
+  });
+
+  it('un muro vacío lo dice y deja el selector a mano para cambiarlo', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    listWallsMock.mockResolvedValue([muro('w2', 'Vacío', [])]);
+    window.history.replaceState(null, '', '?wall=w2');
+    renderOverlay();
+    expect(await screen.findByText('Este muro no tiene estaciones.')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Elegir muro del panel' })).toHaveValue('w2');
   });
 });
 

@@ -326,12 +326,19 @@
       "billboardNext": "Next panel",
       "billboardPrev": "Previous panel",
       "billboardWallTitle": "Spectrogram wall",
+      "slides": {
+        "activity": "Global activity · M≥3 · 24 h",
+        "seismicity": "Seismicity · {area} · 30 days",
+        "signal": "Signal · {wall} · 24 h"
+      },
       "focus": {
         "label": "Focus",
         "random": "Random",
         "latest": "Latest event"
       },
       "wallSelector": {
+        "choose": "Choose panel wall",
+        "empty": "This wall has no stations.",
         "label": "Wall",
         "global": "Global",
         "showFull": "Show full wall ({count})",
