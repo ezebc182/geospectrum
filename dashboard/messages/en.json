@@ -332,6 +332,8 @@
         "latest": "Latest event"
       },
       "wallSelector": {
+        "choose": "Choose panel wall",
+        "empty": "This wall has no stations.",
         "label": "Wall",
         "global": "Global",
         "showFull": "Show full wall ({count})",

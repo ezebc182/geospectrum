@@ -39,6 +39,7 @@ import { LiveIndicator } from '@/components/LiveIndicator';
 import { LiveSpectrogramCanvas } from '@/components/LiveSpectrogramCanvas';
 import { useLiveEvents } from '@/hooks/use-live-events';
 import { SpectronetWall } from '@/components/SpectronetWall';
+import { BroadcastWallStrips } from '@/components/BroadcastWallStrips';
 import { GlobeEventPanel } from '@/components/GlobeEventPanel';
 import { HIGH_RISK_SEISMIC_CITIES } from '@/lib/seismic-cities';
 import { getMagnitudeSeverity, formatMagnitude, formatDepth } from '@/lib/utils';
@@ -320,9 +321,6 @@ export function GlobeBroadcastOverlay({
   );
 
   const spectros = useMemo(() => {
-    if (userWallChannels) {
-      return userWallChannels.slice(0, SPECTRO_STRIPS).map((c) => ({ channel: c.channel, name: c.label }));
-    }
     const all = liveChannels ?? [];
     const chosen =
       spectroSelection === null
@@ -335,7 +333,7 @@ export function GlobeBroadcastOverlay({
       channel: c.channel,
       name: CITY_NAME_BY_ID.get(c.city_id) ?? c.city_id,
     }));
-  }, [liveChannels, spectroSelection, userWallChannels]);
+  }, [liveChannels, spectroSelection]);
 
   // El muro no recorta: todas las estaciones que live-channels garantiza
   // transmitiendo, una tira por ciudad.
@@ -346,6 +344,32 @@ export function GlobeBroadcastOverlay({
         name: CITY_NAME_BY_ID.get(c.city_id) ?? c.city_id,
       })),
     [liveChannels]
+  );
+
+  // Las mismas opciones en los dos selectores: el del panel (escritorio) y el
+  // del engranaje (en mobile el panel no existe).
+  const wallOptions = (
+    <>
+      <option value={GLOBAL_WALL_ID}>{t('wallSelector.global')}</option>
+      {regionTemplates.length > 0 && (
+        <optgroup label={t('wallSelector.templates')}>
+          {regionTemplates.map((tpl) => (
+            <option key={tpl.id} value={tpl.id}>
+              {tpl.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {userWalls && userWalls.length > 0 && (
+        <optgroup label={t('wallSelector.ownWalls')}>
+          {userWalls.map((wall) => (
+            <option key={wall.id} value={wall.id}>
+              {wall.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
   );
 
   const [billboard, setBillboard] = useState(false);
@@ -748,27 +772,44 @@ export function GlobeBroadcastOverlay({
             debajo del pliegue en laptops y el scroll del aside no se ve en macOS. */}
         {/* Espectrogramas en vivo (estilo RaspberryShake): tiras que avanzan
             solas, de estaciones que live-channels garantiza transmitiendo. */}
-        {panels.spectrograms && spectros.length > 0 && (
+        {panels.spectrograms && (
           <section className="rounded-lg border border-border bg-background/85 p-3 backdrop-blur">
             <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t('spectrograms')}
             </h2>
-            <div data-testid="spectro-strips" className="space-y-1">
-              {spectros.map((s) => (
-                <LiveSpectrogramCanvas
-                  key={s.channel}
-                  channel={s.channel}
-                  label={s.name}
-                  width={SPECTRO_WIDTH}
-                  height={SPECTRO_HEIGHT}
-                  variant="strip"
-                />
-              ))}
-            </div>
+            <select
+              aria-label={t('wallSelector.choose')}
+              className="mb-2 w-full rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
+              value={activeWall?.id ?? GLOBAL_WALL_ID}
+              onChange={(e) => setWallId(e.target.value)}
+            >
+              {wallOptions}
+            </select>
+            {userWallChannels && activeWall ? (
+              <BroadcastWallStrips
+                key={activeWall.id}
+                layout={activeWall.layout}
+                width={SPECTRO_WIDTH}
+                height={SPECTRO_HEIGHT}
+              />
+            ) : (
+              <div data-testid="spectro-strips" className="space-y-1">
+                {spectros.map((s) => (
+                  <LiveSpectrogramCanvas
+                    key={s.channel}
+                    channel={s.channel}
+                    label={s.name}
+                    width={SPECTRO_WIDTH}
+                    height={SPECTRO_HEIGHT}
+                    variant="strip"
+                  />
+                ))}
+              </div>
+            )}
             {userWallChannels && userWallChannels.length > SPECTRO_STRIPS && (
               <button
                 type="button"
-                onClick={() => setBillboard(true)}
+                onClick={openBillboard}
                 className="mt-2 text-xs text-primary hover:underline"
               >
                 {t('wallSelector.showFull', { count: userWallChannels.length })}
@@ -1004,25 +1045,7 @@ export function GlobeBroadcastOverlay({
                   value={wallId}
                   onChange={(e) => setWallId(e.target.value)}
                 >
-                  <option value={GLOBAL_WALL_ID}>{t('wallSelector.global')}</option>
-                  {regionTemplates.length > 0 && (
-                    <optgroup label={t('wallSelector.templates')}>
-                      {regionTemplates.map((tpl) => (
-                        <option key={tpl.id} value={tpl.id}>
-                          {tpl.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {userWalls && userWalls.length > 0 && (
-                    <optgroup label={t('wallSelector.ownWalls')}>
-                      {userWalls.map((wall) => (
-                        <option key={wall.id} value={wall.id}>
-                          {wall.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
+                  {wallOptions}
                 </select>
               </div>
 

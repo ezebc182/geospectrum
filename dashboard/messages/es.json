@@ -332,6 +332,8 @@
         "latest": "Último evento"
       },
       "wallSelector": {
+        "choose": "Elegir muro del panel",
+        "empty": "Este muro no tiene estaciones.",
         "label": "Muro",
         "global": "Global",
         "showFull": "Ver muro completo ({count})",

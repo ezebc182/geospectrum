@@ -499,7 +499,8 @@ describe('selector de muro', () => {
     window.history.replaceState(null, '', '?wall=w1');
     renderOverlay();
     fireEvent.click(await screen.findByRole('button', { name: 'Modo cartelera' }));
-    await waitFor(() => expect(screen.getByText('MI GRUPO')).toBeTruthy());
+    const muro = screen.getByTestId('billboard-wall');
+    await waitFor(() => expect(within(muro).getByText('MI GRUPO')).toBeTruthy());
     window.history.replaceState(null, '', '/');
   });
 
@@ -571,6 +572,52 @@ describe('selector de muro', () => {
     );
     expect(screen.getByText('Las estaciones del panel salen del muro elegido.')).toBeTruthy();
     window.history.replaceState(null, '', '/');
+  });
+});
+
+describe('panel del globo con el muro elegido', () => {
+  const canales = (prefijo: string, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ channel: `XX.${prefijo}${i}..HHZ`, label: `${prefijo} ${i}` }));
+  const muro = (id: string, name: string, columns: unknown[]) => ({
+    id,
+    name,
+    layout: { columns, showMetrics: false },
+    created_at: '',
+    updated_at: '',
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('se elige desde el panel, sin abrir el engranaje, y muestra todos los canales por grupo', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    listWallsMock.mockResolvedValue([
+      muro('w1', 'Andes', [
+        { groups: [{ title: 'NORTE', channels: canales('Norte', 6) }] },
+        { groups: [{ title: 'SUR', channels: canales('Sur', 5) }] },
+      ]),
+    ]);
+    renderOverlay();
+    const select = await screen.findByRole('combobox', { name: 'Elegir muro del panel' });
+    await within(select).findByRole('option', { name: 'Andes' });
+    fireEvent.change(select, { target: { value: 'w1' } });
+
+    const strips = screen.getByTestId('spectro-strips');
+    expect(within(strips).getByText('NORTE')).toBeTruthy();
+    expect(within(strips).getByText('SUR')).toBeTruthy();
+    // 11 canales: antes se cortaba en 8.
+    expect(within(strips).getAllByText(/^(Norte|Sur) \d$/)).toHaveLength(11);
+  });
+
+  it('un muro vacío lo dice y deja el selector a mano para cambiarlo', async () => {
+    searchEventsMock.mockResolvedValue([]);
+    listWallsMock.mockResolvedValue([muro('w2', 'Vacío', [])]);
+    window.history.replaceState(null, '', '?wall=w2');
+    renderOverlay();
+    expect(await screen.findByText('Este muro no tiene estaciones.')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Elegir muro del panel' })).toHaveValue('w2');
   });
 });
 
