@@ -85,10 +85,15 @@ NETWORK_CODES = {
 # valparaiso (VA01 a 4 km vs 50), portauprince (PAPH1 a 3,7 km vs 116),
 # istanbul (ALN a 247 km vs 388), managua (NANN a 26 km vs 72) y santiago
 # (MT18 llevaba >12h muda; queda última como candidata histórica).
+# Recambio 2027-01-01: 12 candidatas ya no figuraban en
+# https://rtserve.earthscope.org/streams y ZC.JIDR casi no emitía. Se
+# reemplazaron por la más cercana con atraso < 1 min; los muros guardados los
+# migra deploy/sql/migrations/023. Cobertura REGIONAL, no local: sanjuan
+# (Chile, 219 km), merida (Colombia, ~240 km), santarosalia (Hermosillo, 227).
 LIVE_CANDIDATES_BY_CITY: Dict[str, List[str]] = {
     # Asia-Pacífico
     "tokyo": ["JP.JYT..BHZ", "IU.MAJO.00.BHZ", "JP.JSG..BHZ"],
-    "osaka": ["JP.JWT..BHZ", "PS.INU..BHZ", "G.INU.00.BHZ"],
+    "osaka": ["JP.JWT..BHZ", "JP.JGF..BHZ", "JP.JMN..BHZ"],
     "taipei": ["IU.TATO.00.BHZ", "TW.YHNB..BHZ", "TW.NACB..BHZ"],
     "guam": ["IU.GUMO.00.BHZ", "MI.FLX..BHZ"],
     "kathmandu": ["NK.KKN..BHZ", "IO.EVN..BHZ"],
@@ -96,17 +101,17 @@ LIVE_CANDIDATES_BY_CITY: Dict[str, List[str]] = {
     "lima": ["II.NNA.00.BHZ"],
     "arequipa": ["C1.AP01..BHZ"],
     "santiago": ["C1.MT05..BHZ", "C1.MT14..BHZ", "C1.MT16..BHZ", "C1.MT18..BHZ"],
-    "valparaiso": ["C1.VA01..BHZ", "C1.MT02..BHZ", "C1.VA06..BHZ"],
+    "valparaiso": ["C1.VA01..BHZ", "C.ROC1..BHZ", "C1.VA06..BHZ"],
     "antofagasta": ["C.GO02..BHZ", "C1.AF02..BHZ", "C1.AF01..BHZ"],
     "quito": ["EC.PULU..HHZ", "EC.ANTS..HHZ", "EC.SLOR..HHZ"],
     # CM.RUS revivió: en julio no transmitía (por eso Bogotá no estaba) y el
     # 20/8 verificó con lag 25s. La cobertura es regional (170 km).
     "bogota": ["CM.RUS.00.HHZ", "CM.HEL.00.HHZ"],
     # Centroamérica y Caribe
-    "mexicocity": ["G.UNM.00.BHZ", "MG.TXMV..HHZ", "MX.TLIG..BHZ"],
-    "sanjose": ["G.HDC.00.BHZ", "TC.TCS1..HHZ", "OV.VPCC..HHZ"],
-    "managua": ["NU.NANN..HHZ", "GE.BOAB..BHZ", "OV.VRBA..HHZ"],
-    "portauprince": ["AY.PAPH1..HHZ", "CU.SDDR.00.BHZ", "ZC.JIDR..BHZ"],
+    "mexicocity": ["G.UNM.00.BHZ", "MX.MOIG..BHZ", "MX.TLIG..BHZ"],
+    "sanjose": ["G.HDC.00.BHZ", "TC.TCS1..HHZ", "TC.TEXA..HHZ"],
+    "managua": ["NU.MASN.00.EHZ", "NU.HERN.00.EHZ", "OV.VRBA..HHZ"],
+    "portauprince": ["LO.LONE3.00.EHZ", "CU.SDDR.00.BHZ", "LO.LOBH.00.EHZ"],
     # Norteamérica
     "losangeles": ["CI.USC..BHZ", "CI.PASC.00.BHZ", "CI.DJJ..BHZ"],
     # Barrett (46 km de San Diego): la red AZ entera no existe en
@@ -120,7 +125,7 @@ LIVE_CANDIDATES_BY_CITY: Dict[str, List[str]] = {
     "vancouver": ["CN.QEPB..HHZ", "CN.BOIB..HHZ", "CN.GOBB..HHZ"],
     "anchorage": ["AK.RC01..BHZ", "AK.FIRE..BHZ", "AT.PMR..BHZ"],
     # Europa / Mediterráneo
-    "istanbul": ["HT.ALN..HHZ", "GE.TIRR..BHZ", "HL.RDO..HHZ"],
+    "istanbul": ["HT.ALN..HHZ", "KO.MDUB..HHZ", "HL.RDO..HHZ"],
     # Oceanía
     "wellington": ["IU.SNZO.00.BHZ", "NZ.BFZ.10.HHZ", "NZ.KHZ.10.HHZ"],
     "auckland": ["NZ.HIZ.10.HHZ", "NZ.OUZ.10.HHZ", "NZ.URZ.10.HHZ"],
@@ -137,11 +142,11 @@ LIVE_CANDIDATES_BY_CITY: Dict[str, List[str]] = {
     #   - Puerto Rico: PR.CG01 desapareció; la reemplaza PR.AGPR (Aguadilla).
     #   - Pakistán: II.NIL solo tiene vivo el LHZ de 1 Hz — afuera por la
     #     misma regla de sample rate del catálogo GEOFON (muere en 0,5 Hz).
-    "sanjuan": ["WA.ZON..HHZ"],
+    "sanjuan": ["C1.CO03..BHZ"],
     "ushuaia": ["C1.MG01..BHZ"],
-    "merida": ["IU.SDV.00.BHZ"],
-    "aguadilla": ["PR.AGPR.00.HHZ"],
-    "santarosalia": ["MX.SRIG..BHZ"],
+    "merida": ["CM.OCA.00.HHZ"],
+    "aguadilla": ["PR.AGPR.00.HHZ", "PR.PRSN.00.HHZ"],
+    "santarosalia": ["MX.HSIG..BHZ"],
     "tuxtla": ["MX.CCIG..BHZ"],
     "mountshasta": ["PB.B039..EHZ"],
     "longvalley": ["CI.MLAC..HHZ"],
