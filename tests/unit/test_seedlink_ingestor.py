@@ -167,6 +167,35 @@ def test_canal_mudo_fuerza_reconexion_y_resuscribe(monkeypatch):
     assert creados[1].selected == [("UW", "LON", "HHZ")]
 
 
+def test_canal_que_nunca_emitio_no_corta_la_conexion(monkeypatch):
+    """Caso 1/1 de punta a punta: con UW.LON fluyendo y JP.JYT muda desde la
+    conexión, el ingestor se queda en el mismo cliente."""
+    creados: list[_FakeClient] = []
+
+    def _factory(*args, **kwargs):
+        creados.append(_FakeClient())
+        return creados[-1]
+
+    monkeypatch.setattr("src.services.seedlink_ingestor.create_client", _factory)
+    ingestor = _ingestor_rapido()
+    ingestor.watchdog.partial_cooldown_s = 0  # aísla la regla de "nunca emitió"
+
+    thread = threading.Thread(
+        target=lambda: ingestor.run([("UW", "LON", "HHZ"), ("JP", "JYT", "BHZ")]),
+        daemon=True,
+    )
+    thread.start()
+    fin = time.monotonic() + 0.8  # > 5 veces stale_after_s
+    while time.monotonic() < fin:
+        ingestor.watchdog.note_data("UW.LON.HHZ", datetime.now(timezone.utc))
+        time.sleep(0.01)
+    conexiones = len(creados)
+    ingestor.stop()
+    thread.join(timeout=5)
+
+    assert conexiones == 1
+
+
 def test_sin_ningun_dato_en_give_up_after_el_proceso_muere(monkeypatch):
     """Reconectar para siempre sin recibir NADA sería el viejo deploy verde y
     mudo con otro disfraz: pasado give_up_after el proceso tiene que morir
@@ -308,15 +337,15 @@ def test_canal_en_cuarentena_no_se_resuscribe_por_otro_motivo(monkeypatch):
         return client
 
     monkeypatch.setattr("src.services.seedlink_ingestor.create_client", _factory)
-    # UW.LON siempre vivo (nunca stale); JP.JYT nunca manda datos y stale_after_s
-    # bajo hace que agote max_strikes rápido con reconexiones reales.
     fake_redis = _FakeEphemeralRedis([])
     ingestor = _ingestor_rapido(
         give_up_after_s=30, ephemeral_redis=fake_redis, ephemeral_poll_interval_s=0.03
     )
 
-    # Mantiene vivo a UW.LON.HHZ manualmente para que JP.JYT sea el único
-    # mudo y las reconexiones sean atribuibles solo a él.
+    # JP.JYT ya agotó sus strikes (cómo se queman lo cubre test_channel_watchdog).
+    ingestor.watchdog._strikes["JP.JYT.BHZ"] = ingestor.watchdog.max_strikes
+
+    # Mantiene vivo a UW.LON.HHZ: así la única reconexión es la del efímero.
     def _keep_uw_alive():
         while not ingestor._stop.is_set():
             ingestor.watchdog.note_data("UW.LON.HHZ", datetime.now(timezone.utc))
@@ -330,24 +359,22 @@ def test_canal_en_cuarentena_no_se_resuscribe_por_otro_motivo(monkeypatch):
         daemon=True,
     )
     thread.start()
-    # 1 inicial + 3 reconexiones ponen a JP.JYT en cuarentena.
     deadline = time.monotonic() + 5
-    while len(creados) < 4 and time.monotonic() < deadline:
+    while len(creados) < 1 and time.monotonic() < deadline:
         time.sleep(0.02)
-    assert len(creados) >= 4, "JP.JYT debió agotar sus strikes y quedar en cuarentena"
 
     # Ahora fuerzo una reconexión por OTRO motivo (canal efímero nuevo) y
     # verifico que JP.JYT NO vuelva a re-suscribirse pese a estar en la
     # lista de canales base que se pasó a run().
     fake_redis._keys = ["ephemeral_channel:IU.MAJO.00.BHZ"]
     deadline = time.monotonic() + 5
-    while len(creados) < 5 and time.monotonic() < deadline:
+    while len(creados) < 2 and time.monotonic() < deadline:
         time.sleep(0.02)
     ingestor.stop()
     keeper.join(timeout=2)
     thread.join(timeout=5)
 
-    assert len(creados) >= 5, "el canal efímero debió forzar una reconexión más"
+    assert len(creados) >= 2, "el canal efímero debió forzar una reconexión más"
     ultimo = creados[-1]
     assert ("JP", "JYT", "BHZ") not in ultimo.selected, (
         "el canal en cuarentena se re-suscribió igual pese a haber agotado "
