@@ -10,6 +10,14 @@ conviene forzar una reconexión. No sabe de threads ni de sockets — el
 cableado con el cliente vive en seedlink_ingestor.py. Así la lógica se
 testea con timestamps, sin servidores falsos.
 
+Reconectar corta a TODOS los canales, y volver a entrar puede tardar 20 min si
+el servidor no acepta conexiones (medido 28/12-1/1: 205 de 209 cortes los
+provocó este watchdog, casi todos por ~12 estaciones que nunca emitieron).
+Por eso, mientras algún canal siga fluyendo, uno mudo solo justifica el corte
+si emitió en ESTA conexión y la sesión ya duró `partial_cooldown_s`. Si nunca
+emitió, re-suscribirlo es repetir lo que se acaba de hacer. El silencio TOTAL
+sigue reconectando a los `stale_after_s`.
+
 Cuarentena: una estación que sigue muda tras varias reconexiones (caso
 CI.BAR el 20/8: conecta pero no entrega) no debe provocar reconexiones
 infinitas. Tras `max_strikes` reconexiones sin revivir queda en cuarentena
@@ -56,20 +64,31 @@ class ChannelWatchdog:
     # volvió a servir la estación.
     RELEASE_EVERY = 12
 
-    def __init__(self, stale_after_s: float = 300, max_strikes: int = 3):
+    def __init__(
+        self,
+        stale_after_s: float = 300,
+        max_strikes: int = 3,
+        partial_cooldown_s: float = 6 * 3600,
+    ):
         self.stale_after_s = stale_after_s
+        self.partial_cooldown_s = partial_cooldown_s
         self.max_strikes = max_strikes
         self._lock = threading.Lock()
         # Último dato visto por canal; al (re)conectar arranca en `now` para
         # que un canal que nunca emitió también tenga punto de referencia.
         self._last_seen: dict[str, datetime] = {}
         self._strikes: dict[str, int] = {}
+        # Canales que emitieron desde la última conexión, y cuándo fue.
+        self._delivered: set[str] = set()
+        self._connected_at: datetime | None = None
         # Cuenta reconexiones reales para saber cuándo toca liberar cuarentena.
         self._reconnect_count = 0
 
     def note_connected(self, channel_keys: list[str], now: datetime) -> None:
         """Registra la (re)conexión: baseline nuevo para todos los canales."""
         with self._lock:
+            self._delivered.clear()
+            self._connected_at = now
             for key in channel_keys:
                 self._last_seen[key] = now
 
@@ -77,14 +96,27 @@ class ChannelWatchdog:
         """Un canal emitió: se refresca y sale de cuarentena si estaba."""
         with self._lock:
             self._last_seen[channel_key] = now
+            self._delivered.add(channel_key)
             self._strikes.pop(channel_key, None)
 
     def stale_channels(self, now: datetime) -> list[str]:
-        """Canales mudos hace más de `stale_after_s`, sin los cuarentenados."""
+        """Canales mudos que justifican cortar la conexión (ver módulo)."""
         with self._lock:
-            return self._stale_locked(now)
+            stale = self._stale_locked(now)
+            if all(
+                (now - last).total_seconds() > self.stale_after_s
+                for last in self._last_seen.values()
+            ):
+                return stale  # silencio total: no hay nada sano que cortar
+            if (
+                self._connected_at is None
+                or (now - self._connected_at).total_seconds() < self.partial_cooldown_s
+            ):
+                return []
+            return [key for key in stale if key in self._delivered]
 
     def _stale_locked(self, now: datetime) -> list[str]:
+        """Mudos hace más de `stale_after_s`, sin los cuarentenados."""
         return [
             key
             for key, last in self._last_seen.items()
