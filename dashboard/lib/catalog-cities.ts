@@ -26,7 +26,7 @@ export interface CatalogCity {
 const MEGA_WALL_CITIES: Record<string, CatalogCity> = {
   sanjuan: { name: 'San Juan', country: 'Argentina', lat: -31.5375, lon: -68.5364 },
   ushuaia: { name: 'Ushuaia', country: 'Argentina', lat: -54.8019, lon: -68.303, aliases: 'Tierra del Fuego' },
-  // El canal es IU.SDV (Santo Domingo, Venezuela): es la Mérida venezolana, no la mexicana.
+  // Es la Mérida venezolana, no la mexicana (la cubre CM.OCA, Ocaña, Colombia).
   merida: { name: 'Mérida', country: 'Venezuela', lat: 8.5897, lon: -71.1561 },
   aguadilla: { name: 'Aguadilla', country: 'Puerto Rico', lat: 18.4274, lon: -67.1541, aliases: 'Caribe' },
   santarosalia: { name: 'Santa Rosalía', country: 'México', lat: 27.3389, lon: -112.2667, aliases: 'Mexico Baja California' },
